@@ -1,0 +1,37 @@
+# ROS 2 colcon build artifacts
+build/
+install/
+log/
+*/build/
+*/install/
+*/log/
+
+# ROS 2 bag recordings & large simulation/data files
+*.db3
+*.mcap
+*.bag
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+
+# C/C++ build artifacts
+*.o
+*.so
+*.a
+CMakeCache.txt
+CMakeFiles/
+compile_commands.json
+
+# Editors & OS
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
