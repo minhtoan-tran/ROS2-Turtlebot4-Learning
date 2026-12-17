@@ -1,0 +1,103 @@
+================================================================
+CHECKLIST NGAY 1 TREN LAB — KET NOI & CHAY TURTLEBOT 4 (JAZZY)
+================================================================
+
+[PHAN 0] CHUAN BI TOI NAY TREN LAPTOP (UBUNTU 24.04 + JAZZY)
+----------------------------------------------------------------
+Chay lenh cai goi TurtleBot 4 desktop va navigation:
+  sudo apt update
+  sudo apt install ros-jazzy-turtlebot4-desktop ros-jazzy-turtlebot4-navigation
+
+(Tuy chon, neu muon chay mo phong Gazebo o nha):
+  sudo apt install ros-jazzy-turtlebot4-simulator
+
+
+[PHAN 1] GHI LAI THONG SO MANG & ROBOT CUA LAB (DIEN KHI LEN LAB)
+----------------------------------------------------------------
+- Ten Wi-Fi lab          : _____________________________________
+- Kieu Discovery         : [ ] Simple Discovery  [ ] Discovery Server
+- IP/Port Discovery Srv  : _____________________________________
+- RMW_IMPLEMENTATION     : [ ] rmw_fastrtps_cpp  [ ] rmw_cyclonedds_cpp
+- ROS_DOMAIN_ID          : _____________________________________
+- Namespace cua 5 robot  :
+    Robot 1: ____________   IP: ________________
+    Robot 2: ____________   IP: ________________
+    Robot 3: ____________   IP: ________________
+    Robot 4: ____________   IP: ________________
+    Robot 5: ____________   IP: ________________
+
+
+[PHAN 2] MOC 1 — KIEM TRA KET NOI & DOC DU LIEU THAT
+----------------------------------------------------------------
+(Neu lab dung ROS_DOMAIN_ID khac 0, chay truoc trong moi terminal):
+  export ROS_DOMAIN_ID=<so_domain>
+
+1. Kiem tra thay node, topic, action cua robot:
+   ros2 node list
+   ros2 topic list
+   ros2 action list
+
+2. Doc trang thai pin (them /<namespace> o dau neu robot co namespace):
+   ros2 topic echo /battery_state --once
+
+3. Kiem tra tan so & thong tin topic LiDAR:
+   ros2 topic hz /scan
+   ros2 topic info /scan --verbose
+
+* Neu khong thay topic: kiem tra cung Wi-Fi, ROS_DOMAIN_ID, RMW, va
+  chay `ros2 doctor` de chan doan.
+
+
+[PHAN 3] MOC 2 — QUAN SAT RVIZ2, LAI TAY & DOCK/UNDOCK
+----------------------------------------------------------------
+1. Mo RViz2 xem mo hinh 3D, tia LiDAR (/scan), camera, TF:
+   ros2 launch turtlebot4_viz view_robot.launch.py
+   (Neu co namespace: them `namespace:=/<ten_namespace>`)
+
+2. Ra khoi dock sac (Action Undock):
+   ros2 action send_goal /undock irobot_create_msgs/action/Undock "{}"
+
+3. Lai tay bang ban phim (giu tay san sang phim k de dung khan cap):
+   ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true
+   * LUU Y JAZZY: TurtleBot 4 tren ROS 2 Jazzy dung TwistStamped cho /cmd_vel,
+     nen BAT BUOC co `-p stamped:=true` (neu thieu robot se khong chay).
+   * Neu robot co namespace: them `-r /cmd_vel:=/<ten_namespace>/cmd_vel`
+
+4. Xem so do ket noi node & topic dang chay:
+   rqt_graph
+
+5. Tu dong tim va lui vao dock sac (Action Dock):
+   ros2 action send_goal /dock irobot_create_msgs/action/Dock "{}"
+
+
+[PHAN 4] MOC 3 — THANH TUU CHOT NGAY: QUET BAN DO LAB (SLAM)
+----------------------------------------------------------------
+Terminal 1 — Chay SLAM (dong bo):
+  ros2 launch turtlebot4_navigation slam.launch.py
+
+Terminal 2 — Mo RViz2 de xem ban do dang duoc ve theo thoi gian thuc:
+  ros2 launch turtlebot4_viz view_robot.launch.py
+  * Trong RViz2: Add -> By topic -> /map -> Map
+  * Doi Map -> Topic -> Durability Policy thanh "Transient Local"
+  * Chi luu map khi da thay ro nen trang (vung trong) + duong den (tuong)!
+
+Terminal 3 — Lai tay cham rai 1 vong quanh phong lab bang teleop:
+  ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true
+
+Terminal 4 — Luu ban do sau khi quet xong (uu tien goi Service):
+  mkdir -p ~/New_Era/ROS2-Learning/docs/maps
+  ros2 service call /slam_toolbox/save_map slam_toolbox/srv/SaveMap "{name: {data: '/home/ton/New_Era/ROS2-Learning/docs/maps/lab_map'}}"
+  ls -lh ~/New_Era/ROS2-Learning/docs/maps/lab_map.*
+  * Kiem tra: file .pgm phai tu vai chuc KB tro len (khong phai 60 bytes!).
+  * (Cach du phong: ros2 run nav2_map_server map_saver_cli -f ... --ros-args -p save_map_timeout:=10.0)
+
+
+[PHAN 5] GHI CHU NHANH CUA BAN SAU BUOI LAB (3-5 DONG)
+----------------------------------------------------------------
+- Da lam duoc:
+  1.
+  2.
+- Loi gap phai & nguyen nhan goc:
+  1.
+- Cau hoi can tim hieu tiep:
+  1.

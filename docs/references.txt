@@ -1,0 +1,50 @@
+================================================================
+TAI LIEU THAM KHAO CHINH THUC — ROS 2 JAZZY & TURTLEBOT 4
+================================================================
+
+1. ROS 2 JAZZY (Tai lieu chinh thuc)
+----------------------------------------------------------------
+- Trang chu ROS 2 Jazzy:
+  https://docs.ros.org/en/jazzy/
+- Huong dan co ban (CLI: node, topic, service, action, param, launch):
+  https://docs.ros.org/en/jazzy/Tutorials/Beginner-CLI-Tools.html
+- Huong dan lap trinh package Python / C++ (colcon):
+  https://docs.ros.org/en/jazzy/Tutorials/Beginner-Client-Libraries.html
+- Huong dan trung cap (TF2, URDF, Launch, Testing):
+  https://docs.ros.org/en/jazzy/Tutorials/Intermediate.html
+- Khai niem cot loi (QoS, DDS, Nodes, Executors):
+  https://docs.ros.org/en/jazzy/Concepts.html
+
+2. TURTLEBOT 4 USER MANUAL (Clearpath Robotics)
+----------------------------------------------------------------
+- Trang chu User Manual:
+  https://turtlebot.github.io/turtlebot4-user-manual/
+- Cai dat tren may tinh ca nhan (Workstation / Basic Setup):
+  https://turtlebot.github.io/turtlebot4-user-manual/setup/basic.html
+- Cau hinh mang & DDS (Simple Discovery vs Discovery Server):
+  https://turtlebot.github.io/turtlebot4-user-manual/setup/discovery_server.html
+  https://turtlebot.github.io/turtlebot4-user-manual/setup/simple_discovery.html
+- Lai tay (Driving / Teleop) & Dock/Undock:
+  https://turtlebot.github.io/turtlebot4-user-manual/tutorials/driving.html
+- SLAM & Nav2 tren TurtleBot 4:
+  https://turtlebot.github.io/turtlebot4-user-manual/tutorials/generate_map.html
+  https://turtlebot.github.io/turtlebot4-user-manual/tutorials/navigation.html
+- Mo phong Gazebo (Simulation):
+  https://turtlebot.github.io/turtlebot4-user-manual/software/turtlebot4_simulator.html
+
+3. NAV2 & SLAM TOOLBOX (Chuan bi cho giai doan sau & KLTN)
+----------------------------------------------------------------
+- Nav2 Documentation (Jazzy):
+  https://docs.nav2.org/
+- SLAM Toolbox (GitHub):
+  https://github.com/SteveMacenski/slam_toolbox
+- iRobot Create 3 Docs (Create 3 actions: Dock, Undock, /battery_state...):
+  https://iroboteducation.github.io/create3_docs/
+
+4. BAI BAO THAM CHIEU KLTN
+----------------------------------------------------------------
+- Zhe Liu, Hesheng Wang, Huanshu Wei, Ming Liu, Yun-Hui Liu (2021):
+  "Prediction, Planning, and Coordination of Thousand-Warehousing-Robot
+  Networks With Motion and Communication Uncertainties"
+  IEEE Transactions on Automation Science and Engineering (T-ASE),
+  Vol. 18, No. 4, pp. 1705-1717, Oct. 2021.
