@@ -1,41 +1,42 @@
-# Tài liệu Học sâu & Ôn tập Day 02 — TurtleBot 4 thực tế (`/robot3`)
+# Sổ tay Kỹ thuật — Day 02: Hạ tầng ROS 2 Jazzy, Mạng Zenoh, SLAM, AMCL và Kiến trúc Nav2 trên TurtleBot 4
 
-> **Ngày thực hành:** 2026-12-21  
-> **Phạm vi:** Toàn bộ kiến thức từ gốc đến ngọn của buổi thực hành trên robot thật `/robot3` (Phần cứng & mạng Zenoh, cú pháp ROS 2, Driving, SLAM, Localization/AMCL, Navigation/Nav2 và 3 lỗi debug thực tế).
+> **Ngày thực nghiệm:** 2026-12-21  
+> **Nền tảng kiểm chứng:** Ubuntu 24.04, ROS 2 Jazzy, CycloneDDS (`rmw_cyclonedds_cpp`), Eclipse Zenoh (`zenoh-bridge-ros2dds v1.9.0`), TurtleBot 4 Standard (`/robot3`).  
+> **Mục đích tài liệu:** Hệ thống hóa chuẩn xác kiến thức nền tảng (theo tài liệu ROS 2, chuẩn REP-105, Nav2 và thực nghiệm thực tế), làm rõ mối liên kết giữa các tầng hệ thống và ý nghĩa trực tiếp khi vận hành, chẩn đoán lỗi ngoài thực tế.
 
 ---
 
-## Prompt mở đầu khi đưa vào Gemini Gem / Notebook
+## Prompt mở đầu khi tự học trên Gemini Gem / Notebook
 
 ```text
-Hãy dạy tôi toàn bộ nội dung trong file day02_turtlebot4_lab_review.md theo đúng trình tự từng Module (từ Module 1 đến Module 5).
-Chưa kiểm tra tổng hợp vội — ở mỗi Module, hãy:
-1. Giảng kỹ từ gốc (tại sao có nó, cơ chế hoạt động thế nào, gắn trực tiếp với các lệnh và lỗi tôi đã gặp trên /robot3).
-2. Đúc kết ngắn 2–3 ý cốt lõi nhất của Module đó.
-3. Hỏi nhẹ 1 câu ngắn để kiểm tra xem tôi đã nắm bản chất Module đó chưa, rồi chờ tôi trả lời xong mới sang Module tiếp theo.
-Chỉ sau khi xong cả 5 Module mới chuyển sang phần Ôn tập tổng hợp cuối bài.
+Hãy giảng dạy toàn bộ nội dung trong file day02_turtlebot4_lab_review.md theo đúng trình tự từng Module (từ Module 1 đến Module 5) với văn phong học thuật rõ ràng, chuẩn xác, không lan man.
+Ở mỗi Module, thực hiện đúng 3 bước rồi dừng lại chờ tôi phản hồi:
+1. Giảng kỹ từ bản chất kỹ thuật (khái niệm gốc, cơ chế bên trong, mối liên kết với các Module trước và giá trị thực tiễn khi vận hành/debug trên robot thật).
+2. Đúc kết 2–3 điểm cốt lõi nhất cần nắm chắc.
+3. Đặt 1 câu hỏi ngắn kiểm tra mức độ hiểu bản chất của Module đó.
+Chỉ chuyển sang Phần Ôn tập tổng hợp sau khi đã hoàn thành cả 5 Module.
 Bắt đầu với Module 1.
 ```
 
 ---
 
-## Module 1 — Kiến trúc phần cứng & Mạng thực tế tại lab (Create 3, RPi, CycloneDDS, Zenoh)
+## Module 1 — Kiến trúc Phần cứng Phân tầng & Hạ tầng Truyền thông (DDS vs. Zenoh)
 
-### 1.1. Ba lớp phần cứng của một con TurtleBot 4 Standard
-- **Đế iRobot Create 3 (tầng dưới — "đôi chân"):**
-  - Chứa 2 động cơ bánh xe, encoder đếm vòng quay (tạo `odom`), IMU, cảm biến va chạm (`bumper`), cảm biến rơi bánh (`wheel_drop`), và cảm biến hồng ngoại (IR) để tự vào dock sạc.
-  - Create 3 chạy firmware ROS 2 (FastDDS) nhưng tài nguyên tính toán nhỏ, chỉ lo điều khiển bánh xe & an toàn cơ bản — **không chạy** SLAM hay Nav2.
-- **Raspberry Pi 4 (tầng giữa — "cầu nối cảm biến"):**
-  - Nối với Create 3 qua cáp USB (`usb0`, mạng nội bộ `192.168.186.x`).
-  - Đọc LiDAR 2D (`/scan`), camera OAK-D, chạy node trung gian `create3_repub` (chuyển tiếp dữ liệu Create 3 ra namespace `/robot3/...`) và `robot_state_publisher` (phát khung hình học thân xe).
-- **Laptop của bạn (tầng trên — "bộ não trung tâm"):**
-  - Ubuntu 24.04 + **ROS 2 Jazzy**. Chạy các phần mềm nặng: RViz2, SLAM Toolbox, AMCL, Nav2, và sau này là thuật toán phân nhiệm đa robot cho KLTN.
+### 1.1. Phân tầng phần cứng của TurtleBot 4 Standard
+Một hệ thống TurtleBot 4 vận hành trong phòng thí nghiệm được tổ chức theo mô hình 3 tầng tính toán tách biệt rõ chức năng:
 
-### 1.2. Tại sao phải dùng `CycloneDDS` + `zenoh-bridge-ros2dds`?
-- **DDS là gì?** Trong ROS 2, các chương trình (Node) không gọi hàm trực tiếp của nhau mà gửi/nhận tin nhắn qua một lớp trung gian gọi là **DDS** (giống hệ thống bưu điện tự động). **`rmw_cyclonedds_cpp` (CycloneDDS)** là một cài đặt DDS rất ổn định.
-- **Tại sao không cho CycloneDDS chạy thẳng qua Wi-Fi lab?**  
-  DDS mặc định dùng gói tin quảng bá (*UDP multicast*) để các máy tự tìm thấy nhau. Với 5 robot + nhiều laptop trên Wi-Fi lab, multicast gây bão mạng, rớt gói và thậm chí đẩy hàng trăm service của laptop xuống làm treo đế Create 3 (đèn vòng đỏ đứng yên).
-- **Giải pháp của lab (`/home/ton/ros2_ws/turtlebot4_zenoh_setup`):**
+| Tầng | Phần cứng | Vai trò cốt lõi | Giao tiếp vật lý |
+| :--- | :--- | :--- | :--- |
+| **Tầng chấp hành (Base)** | iRobot Create 3 (MCU nhúng) | Điều khiển vòng kín 2 động cơ vi sai, đọc encoder + IMU tạo odometry (`/odom`), cảm biến an toàn (`bumper`, `cliff`, `wheel_drop`), thu tín hiệu hồng ngoại (IR) cho docking | USB-C Ethernet (`usb0`, subnet `192.168.186.x`) tới RPi |
+| **Tầng cảm biến & biên (Edge)** | Raspberry Pi 4 | Đọc cảm biến băng thông cao (LiDAR 2D `/scan`, camera OAK-D), chạy `robot_state_publisher` (URDF → `tf_static`), `create3_repub` (chuyển tiếp dữ liệu Create 3 ra namespace `/robotN`), và router mạng | Wi-Fi lab (`wlan0`, TCP `:7447`) tới Laptop |
+| **Tầng tính toán trung tâm** | Laptop (Ubuntu 24.04 + ROS 2 Jazzy) | Chạy các thuật toán nặng: trực quan hóa (`RViz2`), dựng bản đồ (`slam_toolbox`), định vị (`AMCL`), hoạch định & điều khiển (`Nav2`), và điều phối đa robot | Loopback nội bộ (`lo`, `127.0.0.1`) tới Zenoh peer |
+
+### 1.2. Cơ chế DDS Discovery và lý do phải cô lập mạng bằng Zenoh
+- **Bản chất của DDS (Data Distribution Service):** ROS 2 không dùng máy chủ trung tâm (*master*) như ROS 1 mà dựa trên chuẩn middleware DDS (ở đây dùng `rmw_cyclonedds_cpp`). Mặc định, mọi node DDS tự động tìm nhau qua giao thức **SPDP/SEDP** (*Simple Participant/Endpoint Discovery Protocol*) bằng gói tin **UDP multicast**.
+- **Giới hạn vật lý trên mạng Wi-Fi đa robot:** Trên chuẩn Wi-Fi (IEEE 802.11), lưu lượng multicast không có cơ chế xác nhận (ACK) và bị phát ở tốc độ cơ bản thấp nhất để mọi thiết bị đều nghe được. Khi chạy đồng thời nhiều robot và nhiều node Nav2/RViz2 trên cùng mạng Wi-Fi:
+  1. Gói tin discovery multicast gây nghẽn băng thông và tăng độ trễ/rớt gói.
+  2. Mỗi node/service trên laptop trở thành một thực thể DDS mà MCU Create 3 phải lưu trong bảng discovery hữu hạn → có thể làm quá tải và treo Create 3 (biểu hiện: đèn vòng đỏ đứng yên).
+- **Kiến trúc giải pháp (DDS cô lập + Zenoh Unicast TCP Bridge):**
   ```text
   [Laptop: ROS 2 Jazzy] ──(CycloneDDS khóa trên lo)──> [Zenoh Peer: lệnh tb]
                                                                │
@@ -43,111 +44,128 @@ Bắt đầu với Module 1.
                                                                │
   [Create 3 Base] <──(CycloneDDS khóa trên usb0)── [RPi: Zenoh Router]
   ```
-  - Laptop khóa CycloneDDS chỉ chạy nội bộ (`lo`, `127.0.0.1`). RPi khóa CycloneDDS chỉ chạy trên dây `usb0`.
-  - Hai đầu cầu **`zenoh-bridge-ros2dds v1.9.0`** (cùng phiên bản) nối nhau qua đúng 1 kết nối TCP cổng `7447` tới IP của robot (`10.11.63.171–175` cho `/robot1`–`/robot5`).
-  - File `laptop/zenoh_both.json5` chỉ cho đi qua các interface khớp regex `^/robot[0-9]+/.*$` và chặn `service_servers: ["^$"]` để không đẩy service nặng từ laptop xuống Create 3.
-- **Hệ quả quan trọng cần hiểu:** Khi chỉ bật `tb`, gõ `ros2 node list` trên laptop chỉ thấy `/zenoh_bridge_ros2dds` dù `ros2 topic list` thấy đủ 31 topics của `/robot3` — vì toàn bộ node thực đang chạy bên RPi/Create 3, còn `/zenoh_bridge_ros2dds` đóng vai trò đại diện (proxy) trên laptop.
+  - **Cô lập miền DDS:** Laptop chỉ cho CycloneDDS chạy trên loopback `lo` (`cyclonedds_laptop.xml`); RPi chỉ cho CycloneDDS chạy trên `usb0` (`cyclonedds_rpi.xml`). Không có gói multicast DDS nào lọt ra Wi-Fi.
+  - **Cầu nối có lọc (`zenoh-bridge-ros2dds v1.9.0`):** Hai đầu cầu (bắt buộc **cùng phiên bản**) nối bằng 1 kết nối TCP nén dữ liệu qua cổng `7447`. Bộ lọc `allow` trong `zenoh_both.json5` chỉ cho đi qua các interface khớp regex `^/robot[0-9]+/.*$` và chặn `service_servers: ["^$"]` để không đẩy service nội bộ của laptop xuống Create 3.
+
+> **Giá trị thực tiễn khi vận hành & debug:**  
+> - Khi `ros2 node list` trên laptop chỉ hiện `/zenoh_bridge_ros2dds` nhưng `ros2 topic list` vẫn đủ 31 topic của `/robot3`, đó là **hành vi bình thường** vì bridge đóng vai trò proxy cho toàn bộ node bên trong RPi/Create 3.  
+> - Khi mất dữ liệu robot, chẩn đoán đúng tầng từ dưới lên: kiểm tra kết nối TCP `:7447` (`ss -tnp | grep 7447`) → kiểm tra ping IP robot → kiểm tra xem topic của RPi (`/scan`) và Create 3 (`/battery_state`, `/odom`) cái nào còn sống để khoanh vùng lỗi nằm ở Wi-Fi, RPi hay Create 3.
 
 ---
 
-## Module 2 — Cú pháp lệnh ROS 2 & Điều khiển cơ bản (Driving)
+## Module 2 — Mô hình Giao tiếp ROS 2, Cú pháp CLI & Chuẩn Điều khiển trên Jazzy
 
-### 2.1. Quy luật chung của mọi câu lệnh `ros2`
-Mọi lệnh ROS 2 đều theo khung:
+### 2.1. Bốn cơ chế giao tiếp và quy tắc lựa chọn kiến trúc
+
+| Cơ chế | Mô hình trao đổi | Đặc trưng | Ví dụ thực tế trên TurtleBot 4 |
+| :--- | :--- | :--- | :--- |
+| **Topic** | Publish / Subscribe (1 chiều, bất đồng bộ, nhiều-nhiều) | Luồng dữ liệu liên tục theo tần số | `/robot3/scan` (~8 Hz), `/robot3/odom` (~23 Hz), `/robot3/cmd_vel` |
+| **Service** | Request / Response (đồng bộ, ngắn hạn, 1-1) | Thực thi nhanh và trả kết quả ngay, không có tiến độ trung gian | `/robot3/start_motor`, `/robot3/lifecycle_manager_navigation/manage_nodes` |
+| **Action** | Goal / Feedback / Result (bất đồng bộ, dài hạn, hủy được) | Xây dựng trên 3 service ẩn (`send_goal`, `cancel_goal`, `get_result`) + 2 topic ẩn (`feedback`, `status`) | `/robot3/undock`, `/robot3/dock`, `/robot3/navigate_to_pose` |
+| **Parameter** | Cấu hình động/tĩnh gắn với từng Node | Tách dữ liệu cấu hình khỏi mã nguồn | `speed`, `stamped`, `transform_tolerance` |
+
+### 2.2. Cấu trúc chuẩn của lệnh ROS 2 CLI
+Mọi lệnh vận hành và chẩn đoán đều tuân theo cấu trúc thống nhất:
 ```text
-ros2 <đối_tượng> <hành_động> <tên> [--ros-args -r <đổi_tên> -p <tham_số>]
+ros2 <nhóm_đối_tượng> <hành_động> [tham_số] [--ros-args -r <tên_cũ>:=<tên_mới> -p <tham_số>:=<giá_trị>]
 ```
-- **4 loại đối tượng giao tiếp cốt lõi:**
-  - `node`: một tiến trình thực hiện một nhiệm vụ (ví dụ `amcl`, `planner_server`).
-  - `topic`: kênh truyền dữ liệu 1 chiều liên tục (Pub → Sub), ví dụ `/robot3/scan`, `/robot3/odom`, `/robot3/cmd_vel`.
-  - `service`: hỏi – đáp đồng bộ 1 lần, xong ngay (Client ↔ Server), ví dụ `/robot3/start_motor`.
-  - `action`: tác vụ chạy dài có gửi tiến độ (feedback), có thể hủy giữa chừng và trả kết quả cuối, ví dụ `/robot3/undock`, `/robot3/dock`, `/robot3/navigate_to_pose`.
-- **Các cờ trong `--ros-args`:**
-  - `-r cũ:=mới` (*remap*): đổi tên topic/TF mà node dùng (ví dụ `-r cmd_vel:=/robot3/cmd_vel`, `-r /tf:=/robot3/tf`).
-  - `-p tên:=giá_trị` (*parameter*): truyền tham số cấu hình lúc chạy (ví dụ `-p speed:=0.2 -p turn:=0.35`).
-- **`ros2 launch <gói> <file.launch.py> arg:=val`:** Khởi chạy đồng loạt nhiều node kèm file cấu hình `.yaml` và luật remap định sẵn.
+- **`-r` (Remapping):** Định tuyến lại tên topic/TF khi chạy đa robot mà không cần sửa code (ví dụ: `-r cmd_vel:=/robot3/cmd_vel`, `-r /tf:=/robot3/tf`).
+- **`-p` (Parameter override):** Ghi đè tham số node lúc khởi chạy.
+- **`ros2 launch`:** Khởi chạy đồng bộ đồ thị nhiều node kèm namespace (`PushRosNamespace`), file cấu hình `.yaml` và quy tắc remap.
 
-### 2.2. Tại sao `/robot3/cmd_vel` trên ROS 2 Jazzy cần `-p stamped:=true`?
-- Trên ROS 2 Humble cũ, `cmd_vel` dùng `geometry_msgs/msg/Twist` (chỉ có vận tốc thẳng `linear.x` và vận tốc góc `angular.z`).
-- Trên **ROS 2 Jazzy**, `/robot3/cmd_vel` dùng **`geometry_msgs/msg/TwistStamped`** (có thêm `header.stamp` và `frame_id`). Lý do: khi truyền qua mạng Wi-Fi có độ trễ, có dấu thời gian giúp bộ điều khiển biết lệnh nào quá cũ để bỏ qua, an toàn hơn. (Topic `/robot3/cmd_vel_unstamped` chỉ để tương thích ngược.)
-- Do đó lệnh lái tay chuẩn là:
-  ```bash
-  ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args \
-    -r cmd_vel:=/robot3/cmd_vel -p stamped:=true -p frame_id:=base_link \
-    -p speed:=0.2 -p turn:=0.35
-  ```
+### 2.3. Chuẩn `TwistStamped` trên ROS 2 Jazzy và cơ chế Docking cục bộ
+- **Lý do chuyển từ `Twist` sang `TwistStamped`:** Trên ROS 2 Jazzy, `/robot3/cmd_vel` nhận `geometry_msgs/msg/TwistStamped` (chứa thêm `header.stamp` và `frame_id`), trong khi `/robot3/cmd_vel_unstamped` chỉ để tương thích ngược. Dấu thời gian (`stamp`) cho phép tầng điều khiển phát hiện và loại bỏ các gói lệnh vận tốc bị trễ quá ngưỡng trên mạng không dây, đảm bảo an toàn chuyển động.
+- **Cơ chế Action `/robot3/dock`:** Docking của Create 3 là hành vi điều khiển phản hồi cục bộ dựa trên **cảm biến hồng ngoại (IR)** thu chùm tia định hướng phát từ trạm sạc (tầm hiệu quả ~0.5–1.5 m phía trước dock, phản ánh qua trường `dock_visible` trên `/robot3/dock_status`), hoàn toàn độc lập với bản đồ SLAM/Nav2.
 
-### 2.3. Cơ chế Dock / Undock
-- `/robot3/dock` của Create 3 dùng **cảm biến hồng ngoại (IR)** cục bộ trước mặt dock (kiểm tra bằng `ros2 topic echo /robot3/dock_status` → `dock_visible: true/false`), **không dùng bản đồ**. Muốn về dock từ xa trong KLTN phải dùng Nav2 lái tới điểm chờ trước dock rồi mới gọi `/robot3/dock`.
+> **Giá trị thực tiễn khi vận hành & debug:**  
+> - Quên `-p stamped:=true` khi chạy `teleop_twist_keyboard` vào `/robot3/cmd_vel` sẽ gây lỗi không khớp kiểu message (*type mismatch*) khiến robot đứng yên.  
+> - Khi thiết kế bài toán tự động về sạc từ xa, bắt buộc tách làm 2 pha: Nav2 đưa robot tới điểm chờ trước dock (`dock_visible: true`) → gọi Action `/robot3/dock`.
 
 ---
 
-## Module 3 — Bản đồ (SLAM), Định vị (AMCL) và Cây tọa độ TF (`map → odom → base_link`)
+## Module 3 — Hệ tọa độ TF (Chuẩn REP-105), Bản đồ (SLAM) và Định vị (AMCL)
 
-### 3.1. Tại sao cần tách 2 giai đoạn: SLAM (vẽ bản đồ) → Localization/AMCL (định vị)?
-- **Giai đoạn 1 — SLAM (`slam_toolbox`):** Dùng khi **chưa có bản đồ**. Robot vừa di chuyển vừa ghép các tia LiDAR (`/robot3/scan`) dựa trên odometry (`/robot3/odom`) và đóng vòng lặp (*loop closure*) để vẽ ra bản đồ lưới chiếm chỗ (`/robot3/map`, `0.05 m/ô`).
-  - Lưu bản đồ bằng `map_saver_cli` (bắt buộc truyền `-t /robot3/map` vì có namespace): sinh ra `maps/lab_map.yaml` (metadata: `resolution`, `origin`, `occupied_thresh`, `free_thresh`) và `maps/lab_map.pgm` (ảnh xám: trắng = trống, đen = tường, xám = chưa biết).
-  - **Vẽ xong bắt buộc tắt `slam.launch.py`** trước khi sang bước định vị.
-- **Giai đoạn 2 — Localization (`map_server` + `amcl`):** Dùng khi **đã có bản đồ tĩnh `lab_map.yaml`**.
-  - `map_server`: đọc `lab_map.yaml` và phát lại lên `/robot3/map`.
-  - **AMCL** (*Adaptive Monte Carlo Localization* — bộ lọc hạt): trả lời câu hỏi *"Robot đang đứng ở đâu trên bản đồ có sẵn?"*. Khi bạn kéo `2D Pose Estimate` (`/robot3/initialpose`), AMCL rải hàng trăm hạt giả thuyết (chấm xanh lá) quanh vị trí đó; khi robot đi hơn `0.25 m` hoặc xoay hơn `0.2 rad` (~11.5°), các hạt nào khớp với tia LiDAR thật sẽ được giữ lại và hội tụ chặt quanh thân xe.
+### 3.1. Chuẩn cây hệ tọa độ REP-105 (`map → odom → base_link → sensor_link`)
+Trong ROS 2, thư viện `tf2` duy trì một **cây có hướng không chu trình** (mỗi hệ tọa độ con chỉ có **duy nhất 1 hệ tọa độ cha** tại một thời điểm) chia thành 2 kênh:
+- **`/tf_static` (Quan hệ cứng, bất biến):** Hình học cố định trên thân robot do `robot_state_publisher` phát từ mô hình URDF (ví dụ `base_link → rplidar_link`).
+- **`/tf` (Quan hệ động, biến thiên theo thời gian):**
+  - **`odom → base_link`:** Do Create 3 tích phân từ encoder bánh xe và IMU. Đặc tính: **liên tục, tần số cao, mượt**, nhưng tích lũy sai số (*drift*) theo quãng đường do trượt bánh.
+  - **`map → odom`:** Do thuật toán định vị toàn cục (SLAM hoặc AMCL) phát ra để **bù độ trôi tích lũy của `odom`**. Đặc tính: **chính xác toàn cục dài hạn**, nhưng có thể thay đổi gián đoạn (*discrete jump*) mỗi khi hiệu chỉnh vị trí hoặc đóng vòng lặp.
 
-### 3.2. Bản chất cây TF `map → odom → base_link → rplidar_link`
-- **TF (Transform)** là hệ thống quản lý vị trí & hướng giữa các hệ trục tọa độ của robot theo thời gian.
-- **Khung tĩnh (`/robot3/tf_static`):** Quan hệ cứng không đổi theo thời gian, ví dụ `base_link → rplidar_link` (vị trí gắn LiDAR so với tâm xe).
-- **Khung động (`/robot3/tf`):**
-  - `odom → base_link`: do Create 3 tính từ encoder bánh xe + IMU. **Ưu điểm:** cập nhật nhanh, cực mượt, liên tục. **Nhược điểm:** bị trôi (*drift*) dần do trượt bánh.
-  - `map → odom`: do SLAM (lúc vẽ map) hoặc AMCL (lúc tự hành) phát ra để **bù độ trôi của `odom`**.
-- **Tại sao không để SLAM/AMCL phát thẳng `map → base_link`?**  
-  Vì SLAM/AMCL tính chậm hơn và mỗi lần khớp lại bản đồ/đóng vòng lặp sẽ có bước nhảy đột ngột. Nếu phát thẳng `map → base_link`, bộ điều khiển bám quỹ đạo cục bộ sẽ bị giật. Tách `map → odom → base_link` giúp điều khiển cục bộ luôn mượt theo `odom`, còn tọa độ toàn cục trên `map` vẫn chính xác nhờ `map → odom`.
-- **Tại sao không được chạy SLAM và AMCL cùng lúc?** Vì cả hai cùng phát `map → odom` lên `/robot3/tf`, gây xung đột TF khiến robot nhảy loạn xạ trên bản đồ.
+**Tại sao chuẩn REP-105 không cho SLAM/AMCL phát thẳng `map → base_link`?**  
+Nếu phát thẳng `map → base_link`, mọi bước nhảy hiệu chỉnh của SLAM/AMCL sẽ làm vị trí tức thời của thân xe nhảy đột ngột, gây mất ổn định bộ điều khiển bám quỹ đạo cục bộ (`controller_server`). Tách chuỗi `map → odom → base_link` cho phép bộ điều khiển cục bộ chạy mượt trên khung `odom`, đồng thời vẫn bảo toàn vị trí chính xác trên khung `map` thông qua phép hợp biến đổi $T_{\text{map} \to \text{base}} = T_{\text{map} \to \text{odom}} \cdot T_{\text{odom} \to \text{base}}$.
 
----
+### 3.2. Phân tách hai pha: Dựng bản đồ (SLAM) vs. Định vị trên bản đồ tĩnh (AMCL)
 
-## Module 4 — Kiến trúc tự hành (Nav2), Lifecycle Node và Lập trình gửi Goal
+| Tiêu chí | SLAM (`slam_toolbox`) | Localization (`map_server` + `AMCL`) |
+| :--- | :--- | :--- |
+| **Điều kiện sử dụng** | Chưa có bản đồ môi trường | Đã có bản đồ tĩnh (`lab_map.yaml` + `.pgm`) |
+| **Thuật toán cốt lõi** | **Graph-based SLAM:** tối ưu đồ thị pose bằng bài toán bình phương tối thiểu phi tuyến (*Ceres Solver*) kết hợp *scan-matching* và *loop closure* (đóng vòng lặp) | **Adaptive Monte Carlo Localization (Particle Filter):** duy trì tập $N$ hạt giả thuyết ($500 \le N \le 2000$) qua 3 bước: *Prediction* (theo mô hình động học vi sai `odom`) → *Correction* (so khớp tia LiDAR với trường khả năng `likelihood_field` của bản đồ) → *Resampling* (theo KLD-sampling) |
+| **Đầu ra chính** | `/robot3/map` (`OccupancyGrid`, `0.05 m/ô`) + TF `map → odom` | `/robot3/amcl_pose`, `/robot3/particle_cloud` + TF `map → odom` |
 
-### 4.1. Luồng xử lý bên trong Nav2
-Khi bạn gửi một mục tiêu đích (bằng nút `Nav2 Goal` trên RViz2 hoặc qua Action `/robot3/navigate_to_pose`):
-1. `bt_navigator` (Behavior Tree): điều phối toàn bộ kịch bản đi tới đích và gọi recovery (xoay/lùi/xóa costmap) nếu bị kẹt.
-2. `global_costmap` & `local_costmap`: kết hợp bản đồ tĩnh `/robot3/map` với tia LiDAR thời gian thực `/robot3/scan`, phình to vùng đệm an toàn (*inflation*) quanh vật cản.
-3. `planner_server`: tìm đường đi toàn cục (*Global Path* — đường đỏ trên RViz2) trên `global_costmap`.
-4. `controller_server`: bám theo đường đỏ và tránh vật cản động trên `local_costmap` → xuất `/robot3/cmd_vel_nav`.
-5. `velocity_smoother`: làm mượt gia tốc/vận tốc để xe không giật → xuất `/robot3/cmd_vel_smoothed`.
-6. *(Mặc định Jazzy)* `collision_monitor` nhận `cmd_vel_smoothed` → xuất `/robot3/cmd_vel`. *(Tại lab qua Zenoh, ta đã remap thẳng `velocity_smoother` → `/robot3/cmd_vel` trong `scripts/nav2_robot.launch.py` để gỡ nút thắt.)*
+- **Ngưỡng cập nhật của AMCL:** Theo cấu hình `localization.yaml`, AMCL chỉ thực hiện bước cập nhật lọc hạt khi robot dịch chuyển quá `update_min_d = 0.25 m` hoặc xoay quá `update_min_a = 0.2 rad` (~11.5°). Vì vậy khi khởi tạo bằng `2D Pose Estimate` (`/robot3/initialpose`), chỉ cần khớp tương đối theo tường bao, sau đó robot di chuyển/xoay nhẹ là chùm hạt sẽ tự hội tụ.
+- **Bản chất file bản đồ lưu bởi `map_saver_cli`:**
+  - `lab_map.pgm`: ảnh xám biểu diễn xác suất chiếm chỗ từng ô lưới (trắng = trống, đen = vật cản, xám = chưa biết).
+  - `lab_map.yaml`: tham số ánh xạ từ pixel sang mét (`resolution: 0.05`, tọa độ góc dưới-trái `origin`, ngưỡng phân loại `occupied_thresh: 0.65`, `free_thresh: 0.196`).
 
-### 4.2. Lifecycle Node (`unconfigured → inactive → active`)
-- Các node Nav2 là **Lifecycle Node** (có vòng đời quản lý bởi `lifecycle_manager_navigation`), không tự chạy ngay khi bật mà chuyển từng trạng thái theo thứ tự để đảm bảo an toàn (chỉ `active` khi bản đồ và TF sẵn sàng).
-- **Bài học thực tế:** Nếu bật `nav2.launch.py` *trước* khi kéo `2D Pose Estimate`, `planner_server` chờ `map → odom` bị timeout và kẹt ở `inactive` → toàn bộ chuỗi node phía sau cũng `inactive` → bấm `Nav2 Goal` không có tác dụng.
-
-### 4.3. Gửi Goal bằng code Python (`scripts/send_nav_goal.py`)
-- Là bước đệm trực tiếp cho KLTN: thay vì click tay từng robot trên RViz2, thuật toán phân nhiệm đa robot sẽ tạo `ActionClient` gọi vào `/<ns>/navigate_to_pose` (`nav2_msgs/action/NavigateToPose`), gửi tọa độ `(x, y)` + góc `yaw` đổi sang quaternion `(0, 0, sin(yaw/2), cos(yaw/2))` trong khung `map`, và theo dõi tiến độ qua `feedback_callback`.
+> **Giá trị thực tiễn khi vận hành & debug:**  
+> - **Tuyệt đối không chạy đồng thời SLAM và AMCL** vì cả hai cùng publish `map → odom`, vi phạm quy tắc 1-cha của cây TF và làm khung tọa độ giật loạn xạ.  
+> - Khi bàn ghế trong phòng xê dịch nhẹ hằng ngày, **không cần quét lại bản đồ**: AMCL vẫn bám vững vào khung tường/cột cố định, còn vật cản mới sẽ được Costmap cập nhật trực tiếp từ tia LiDAR `/scan`.
 
 ---
 
-## Module 5 — QoS & 3 Case Debug thực tế từ nguyên nhân gốc
+## Module 4 — Kiến trúc Tự hành Nav2, Costmap 2D & Vòng đời Lifecycle Node
 
-### 5.1. QoS (Quality of Service) cốt lõi cần nắm
-- **Reliability:** `RELIABLE` (đảm bảo không mất gói, gửi lại nếu rớt — dùng cho `map`, `cmd_vel`, `action`) vs. `BEST_EFFORT` (ưu tiên tốc độ mới nhất, bỏ qua gói rớt — dùng cho cảm biến `/scan`).
-- **Durability:**
-  - `VOLATILE` (như radio trực tiếp): subscriber mở sau không nhận lại tin cũ.
-  - `TRANSIENT_LOCAL` (như bảng thông báo dán tường): publisher giữ lại tin cũ (`History: KEEP_LAST(N)`) để subscriber mở sau vẫn đọc được (dùng cho `/map`, `/tf_static`).
+### 4.1. Luồng xử lý dữ liệu và điều khiển trong Nav2
+Khi nhận mục tiêu qua Action `/robot3/navigate_to_pose`:
+1. **`bt_navigator` (Behavior Tree):** Điều phối toàn bộ máy trạng thái hành vi (lập đường → bám đường → kích hoạt recovery như xóa costmap/lùi/xoay khi kẹt).
+2. **Costmap 2D (`global_costmap` trên khung `map`, `local_costmap` cửa sổ trượt `3m × 3m` trên khung `odom`):**
+   - Ghép 3 lớp: `StaticLayer` (từ `/map`) + `ObstacleLayer`/`VoxelLayer` (từ `/scan` thời gian thực) + `InflationLayer` (phình vùng đệm an toàn theo bán kính `inflation_radius: 0.45 m` và hệ số suy giảm mũ `cost_scaling_factor: 4.0`).
+   - Thang giá trị ô lưới: `0` (tự do), `1–252` (chi phí tăng dần gần vật cản), `253` (*inscribed* — tâm xe chạm mép vật cản), `254` (*lethal* — va chạm chắc chắn), `255` (chưa biết).
+3. **`planner_server`:** Tìm đường đi toàn cục tối ưu trên `global_costmap` (đường đỏ trên RViz2).
+4. **`controller_server` (MPPI Controller — `nav2_mppi_controller::MPPIController`):** Tối ưu điều khiển dự báo theo mô hình lấy mẫu (`batch_size: 2000` quỹ đạo, chân trời `time_steps: 56`, `model_dt: 0.05 s`) trên `local_costmap` để bám đường đỏ và né vật cản động → xuất `/robot3/cmd_vel_nav` (20 Hz).
+5. **`velocity_smoother`:** Giới hạn vận tốc & gia tốc (`max_velocity: [0.26, 0.0, 1.0]`, `max_accel: [2.5, 0.0, 3.2]`) giúp chuyển động êm → xuất `/robot3/cmd_vel_smoothed`.
+6. **`collision_monitor` → `/robot3/cmd_vel`:** Lớp kiểm tra an toàn cuối trong Nav2 Jazzy mặc định. *(Khi vận hành qua Zenoh tại lab, nút thắt này được xử lý bằng wrapper `scripts/nav2_robot.launch.py` remap thẳng đầu ra `velocity_smoother` → `/<ns>/cmd_vel`, trong khi `local_costmap` và MPPI Controller vẫn thực hiện tránh vật cản đầy đủ.)*
 
-### 5.2. Tổng hợp 3 lỗi thực tế đã gặp & cách chẩn đoán trên `/robot3`
-1. **`/robot3/dock` treo mãi ở `Goal accepted` (`EXECUTING`):**
-   - *Chẩn đoán:* So `/robot3/dock_status` (đóng băng timestamp cũ) với `/robot3/_do_not_use/dock_status` (vẫn nhảy giây mới).
-   - *Bản chất:* Create 3 vẫn khỏe, nhưng lớp chuyển tiếp `create3_repub` trên RPi bị kẹt kênh dock. Đặt tay robot khớp chân sạc là xong, không ảnh hưởng lái/SLAM/Nav2.
-2. **`RobotModel` trên RViz2 báo đỏ `No transform from [bump_* / button_* / cliff_*]`:**
-   - *Chẩn đoán:* `ros2 topic info -v /robot3/tf_static` cho thấy `zenoh_bridge_ros2dds` giữ cache `TRANSIENT_LOCAL` với `History: KEEP_LAST (1)`.
-   - *Bản chất:* Bridge chỉ giữ đúng 1 gói `tf_static` cuối cùng → các khớp tĩnh phụ phát ở gói trước bị thiếu trong RViz2 mở sau. Không ảnh hưởng Nav2 miễn còn `rplidar_link`, `base_link`, `odom`, `map`.
-3. **Nav2 vẽ đường đỏ, `Feedback: active`, nhưng robot đứng yên:**
-   - *Chẩn đoán:* Đo đồng thời 3 topic trong đường ống vận tốc → `/robot3/cmd_vel_nav` (50 gói) → `/robot3/cmd_vel_smoothed` (50 gói) → `/robot3/cmd_vel` (**0 gói**).
-   - *Bản chất:* `collision_monitor` chặn toàn bộ lệnh đầu ra qua Zenoh. Khắc phục sạch bằng wrapper `scripts/nav2_robot.launch.py` + `config/nav2_robot3.yaml` nối thẳng `velocity_smoother` → `/robot3/cmd_vel` (`local_costmap` & `controller_server` vẫn tránh vật cản bình thường).
+### 4.2. Quản lý trạng thái bằng Lifecycle Node (Managed Nodes)
+Khác với node thông thường chạy ngay khi khởi động, các server của Nav2 tuân theo máy trạng thái chuẩn ROS 2 Lifecycle (`unconfigured → inactive → active → finalized`) do `lifecycle_manager_navigation` điều phối tuần tự:
+- **Configure (`unconfigured → inactive`):** Nạp tham số, cấp phát bộ nhớ, tạo publisher/subscriber nhưng **chưa xử lý điều khiển**.
+- **Activate (`inactive → active`):** Bắt đầu kích hoạt bộ lập đường, bộ điều khiển và phát lệnh vận tốc khi toàn bộ điều kiện tiên quyết (bản đồ, TF) đã sẵn sàng.
+
+> **Giá trị thực tiễn khi vận hành & debug:**  
+> - Bật `nav2` *trước* khi kéo `2D Pose Estimate` sẽ làm `planner_server` chờ TF `map → odom` bị timeout và dừng chuỗi kích hoạt ở `inactive`. Thứ tự bắt buộc luôn là: **Localization → `2D Pose Estimate` (có `map → odom`) → Nav2**.  
+> - Khi một chuỗi Nav2 bị hạ về `inactive` (do bond timeout), kiểm tra bằng `ros2 lifecycle get <node>` và khôi phục nhanh bằng service `ManageLifecycleNodes {command: 0}`.
 
 ---
 
-## Phần Ôn tập tổng hợp (chỉ làm SAU KHI đã học xong cả 5 Module)
+## Module 5 — Chính sách QoS (RxO) và Phân tích Nguyên nhân Gốc các Sự cố Thực tế
 
-1. Vẽ lại bằng lời toàn bộ đường đi của 1 lệnh di chuyển từ lúc bạn bấm `Nav2 Goal` trên RViz2 cho tới khi 2 bánh xe Create 3 quay (đi qua những node, topic và cầu nối mạng nào?).
-2. Tại sao phải tắt SLAM trước khi bật AMCL, và tại sao cả hai đều không phát thẳng `map → base_link`?
-3. Giải thích khác biệt giữa `VOLATILE` và `TRANSIENT_LOCAL` bằng ví dụ thực tế của `/robot3/scan` và `/robot3/tf_static` hôm nay.
-4. Khi mở rộng lên 5 robot (`/robot1` .. `/robot5`) chạy cùng 1 bản đồ `lab_map.yaml` cho KLTN, điểm giới hạn lớn nhất của kiến trúc Nav2 độc lập từng xe là gì (khi 2 xe đi ngược chiều trong lối hẹp), và bài toán phân nhiệm có xét bất định (*Liu et al., 2021*) sẽ cần lấy những dữ liệu thực tế nào từ mỗi robot?
+### 5.1. Nguyên lý tương thích QoS (Request vs. Offered — RxO)
+Trong DDS/ROS 2, một cặp Publisher–Subscriber chỉ kết nối và truyền dữ liệu khi chính sách QoS tương thích theo nguyên tắc **"Bên cung cấp (Publisher) phải đạt mức cam kết tối thiểu bằng hoặc cao hơn bên yêu cầu (Subscriber)"**:
+
+| Thuộc tính QoS | Publisher = `RELIABLE` | Publisher = `BEST_EFFORT` | Ứng dụng thực tế |
+| :--- | :---: | :---: | :--- |
+| **Subscriber = `RELIABLE`** | Khớp | **KHÔNG KHỚP** (mất dữ liệu) | Lệnh điều khiển (`cmd_vel`), bản đồ (`map`), Action |
+| **Subscriber = `BEST_EFFORT`** | Khớp | Khớp | Dữ liệu cảm biến tốc độ cao (`scan`, `imu`) |
+
+| Thuộc tính Durability | Publisher = `TRANSIENT_LOCAL` | Publisher = `VOLATILE` | Ứng dụng thực tế |
+| :--- | :---: | :---: | :--- |
+| **Subscriber = `TRANSIENT_LOCAL`** | Khớp (nhận lại cache) | **KHÔNG KHỚP** | Dữ liệu tĩnh/ít đổi (`map`, `tf_static`, `amcl_pose`) |
+| **Subscriber = `VOLATILE`** | Khớp (chỉ nhận tin mới) | Khớp | Dữ liệu thời gian thực liên tục (`odom`, `scan`) |
+
+### 5.2. Tổng kết 3 tình huống Root-Cause Debugging trên `/robot3`
+
+| Tình huống | Dấu hiệu đo được | Nguyên nhân gốc | Bài học kiến trúc |
+| :--- | :--- | :--- | :--- |
+| **1. `/robot3/dock` treo mãi ở `EXECUTING`** | `/robot3/dock_status` đóng băng timestamp cũ, trong khi `/robot3/_do_not_use/dock_status` vẫn nhảy giây mới | Node trung gian `create3_repub` trên RPi bị kẹt kênh chuyển tiếp dock dù Create 3 vẫn khỏe | Biết đối chiếu giữa topic gốc (`_do_not_use`) và topic republish giúp tách bạch ngay lỗi phần cứng Create 3 vs. lỗi phần mềm RPi |
+| **2. `RobotModel` báo đỏ nhiều khớp tĩnh** | `ros2 topic info -v /robot3/tf_static` cho thấy `zenoh_bridge_ros2dds` giữ `TRANSIENT_LOCAL` với `History: KEEP_LAST (1)` | Bridge chỉ lưu cache đúng 1 gói `tf_static` cuối cùng; các gói tĩnh phát trước đó không đến được RViz2 mở sau | Không phải mọi cảnh báo đỏ trên RViz2 đều ảnh hưởng điều hướng — cần xác định rõ các frame thiết yếu (`map`, `odom`, `base_link`, `rplidar_link`) |
+| **3. Nav2 vẽ đường đỏ nhưng robot đứng yên** | Đo đồng thời 3 chặng: `cmd_vel_nav` (50 gói) → `cmd_vel_smoothed` (50 gói) → `/robot3/cmd_vel` (**0 gói**) | `collision_monitor` chặn đầu ra trên kênh Zenoh | Luôn đo kiểm từng mắt xích dọc theo đường ống dữ liệu (*pipeline probing*) thay vì đoán mò |
+
+---
+
+## Phần Ôn tập tổng hợp (thực hiện sau khi hoàn thành cả 5 Module)
+
+1. Trình bày đầy đủ đường đi của một lệnh tự hành từ lúc gửi `NavigateToPose` cho tới khi bánh xe Create 3 quay (nêu rõ các node, topic, kiểu dữ liệu, cầu nối mạng và tầng phần cứng đi qua).
+2. Dựa trên chuẩn REP-105, giải thích tại sao tách `map → odom → base_link` là bắt buộc trong điều hướng tự hành và điều gì xảy ra nếu SLAM và AMCL chạy đồng thời.
+3. Sử dụng ma trận tương thích RxO, giải thích tại sao `RobotModel` bị mất khớp tĩnh trên `/robot3/tf_static` khi đi qua Zenoh `KEEP_LAST(1)` và cách kiểm tra nhanh lỗi QoS bằng `ros2 topic info -v`.
+4. Phân tích lý do `controller_server` dùng MPPI trên `local_costmap` (khung `odom`) trong khi `planner_server` dùng `global_costmap` (khung `map`), và vai trò của Lifecycle Node trong việc đảm bảo an toàn khởi động.
