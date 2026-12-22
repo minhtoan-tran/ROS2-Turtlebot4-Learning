@@ -1,6 +1,6 @@
 # ROS2-Turtlebot4-Learning
 
-Kho lưu trữ tài liệu kỹ thuật, cấu hình, mã nguồn và kết quả thực nghiệm **ROS 2 Jazzy** trên nền tảng **TurtleBot 4 Standard**, được tổ chức và cập nhật theo từng ngày làm việc, phục vụ nghiên cứu điều phối đa robot có xét bất định chuyển động và truyền thông (tham chiếu *Zhe Liu et al., IEEE T-ASE 2021*).
+Kho lưu trữ tài liệu kỹ thuật, cấu hình, mã nguồn và kết quả thực nghiệm **ROS 2 Jazzy** trên nền tảng **TurtleBot 4 Standard**, được tổ chức và cập nhật theo từng ngày làm việc, phục vụ nghiên cứu điều hướng và điều phối đa robot.
 
 ---
 
@@ -28,7 +28,8 @@ ROS2-Learning/
 ├── assets/                                     # Ảnh chụp kết quả thực hành & debug (RViz2, SLAM, Nav2)
 │   ├── slam_map_saved.jpg                      # Lưu thành công bản đồ lab_map từ /robot3/map
 │   ├── nav2_localization_rviz.jpg              # RViz2 đã định vị AMCL khớp bản đồ trên /robot3
-│   └── nav2_path_costmap.jpg                   # Global Path + Local/Global Costmap trong Nav2
+│   ├── nav2_path_costmap.jpg                   # Global Path + Local/Global Costmap trong Nav2
+│   └── nav2_active_ready.jpg                   # Trạng thái hoàn chỉnh (Localization + Navigation active, LaserScan Ok)
 ├── config/                                     # File cấu hình Nav2 đã tối ưu cho mạng Zenoh tại lab
 │   └── nav2_robot3.yaml                        # Bypass collision_monitor + transform_tolerance: 2.0
 ├── docs/                                       # Tài liệu kỹ thuật & sổ tay thực hành
@@ -139,6 +140,8 @@ ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_s
 ![Định vị AMCL thành công trên RViz2](assets/nav2_localization_rviz.jpg)
 
 ![Global Path và Local/Global Costmap trong Nav2](assets/nav2_path_costmap.jpg)
+
+![Trạng thái hoàn chỉnh trên RViz2: Localization active, Navigation active, LaserScan Ok](assets/nav2_active_ready.jpg)
 
 ---
 

@@ -68,7 +68,7 @@ Kết quả thực tế đo trên **`/robot3`** (môi trường tĩnh, `v_nom = 
 | **A → B** (rẽ góc 90°, xoay hướng) | 2.01 m | ~2.04 m | 10.0 s | **14.1 s** | **+4.0 s** | **+40%** |
 | **B → C** (vòng qua dãy bàn về xuất phát) | 3.14 m | ~4.08 m | 15.7 s | **24.7 s** | **+9.0 s** | **+57%** |
 
-### 3 rút ra cốt lõi cho bài toán phân nhiệm KLTN (*Zhe Liu et al., IEEE T-ASE 2021*)
+### 3 rút ra cốt lõi cho bài toán điều phối đa robot
 1. **Đường đi thực tế ≠ khoảng cách Euclidean:** Ở chặng `B → C`, do phải vòng qua dãy bàn, quãng đường thực (`4.08 m`) dài hơn đường chim bay (`3.14 m`) tới **+30%**.
 2. **Thời gian xoay hướng & gia tốc chiếm tỷ trọng lớn:** Ở chặng `A → B`, robot mất ~3–4 giây đầu chỉ để xoay đầu 90° tại chỗ trước khi tiến lên → làm sai số nhảy lên **+40%**.
 3. **Bằng chứng trực tiếp của *motion uncertainty*:** Ngay cả khi **chỉ có 1 robot chạy trong phòng trống không vật cản động**, thời gian hoàn thành thực tế đã chậm hơn ước lượng ngây thơ $d / v_{\text{nom}}$ từ **+31% đến +57%**. Khi mở rộng lên 5 robot tránh nhau ở giao lộ, độ lệch này còn lớn và biến động mạnh hơn — đây là cơ sở thực chứng để hàm chi phí phân nhiệm của KLTN phải dùng **quãng đường trên đồ thị/bản đồ + thành phần bất định thời gian** thay vì khoảng cách chim bay thuần túy.
