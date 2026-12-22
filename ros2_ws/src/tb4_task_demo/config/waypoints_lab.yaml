@@ -1,0 +1,15 @@
+# Danh sach diem nhiem vu mau trong khung toa do 'map' cua lab_map.yaml
+# Khi len lab: bam nut 'Publish Point' tren RViz2 de lay toa do (x, y) thuc te roi dien vao day.
+waypoints:
+  - name: "A"
+    x: 4.401600360870361
+    y: 0.34002619981765747
+    yaw_deg: 0.0
+  - name: "B"
+    x: 4.667923450469971
+    y: 2.3726017475128174
+    yaw_deg: 90.0
+  - name: "C"
+    x: 1.977782130241394
+    y: 0.24808357656002045
+    yaw_deg: 180.0
