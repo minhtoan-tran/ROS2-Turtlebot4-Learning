@@ -6,9 +6,10 @@
 
 ---
 
-## 1. Bối cảnh & Những gì đã làm thực tế trong Day 01
-- **Môi trường:** Laptop dual-boot Windows + **Ubuntu 24.04.5 LTS**, **ROS 2 Jazzy**, đã cài đủ bộ gói `ros-jazzy-turtlebot4-desktop`, `ros-jazzy-turtlebot4-navigation`, `ros-jazzy-turtlebot4-simulator`.
-- **Mục tiêu dài hạn:** Làm chủ ROS 2 + 5 robot **TurtleBot 4 Standard** tại lab (LiDAR 2D, camera OAK-D, Pi 4, đế Create 3, dock sạc tự động) để phục vụ KLTN theo hướng điều phối đa robot có bất định chuyển động & truyền thông (*Zhe Liu et al., IEEE T-ASE 2021*).
+## 1. Bối cảnh, Ý nghĩa & Những gì đã làm thực tế trong Day 01
+- **Bối cảnh & Ý nghĩa trong bức tranh toàn cảnh:** Trước khi làm việc trực tiếp trên robot thật ngoài hiện trường (nơi mọi sai sót về lệnh hay cấu hình đều có rủi ro va chạm hoặc treo phần cứng), cần dựng hoàn chỉnh môi trường **ROS 2 Jazzy + mô phỏng Gazebo Harmonic** để nắm vững tư duy kiến trúc phân tán (Node, Topic, Service, Action), làm quen giao diện điều khiển TurtleBot 4 (`TwistStamped`, `/undock`, RViz2, SLAM) và kiểm chứng sự tương thích của hệ điều hành/đồ họa trên laptop.
+- **Môi trường:** Ubuntu 24.04.5 LTS, **ROS 2 Jazzy**, đã cài đủ bộ gói `ros-jazzy-turtlebot4-desktop`, `ros-jazzy-turtlebot4-navigation`, `ros-jazzy-turtlebot4-simulator`.
+- **Mục tiêu dài hạn:** Làm chủ nền tảng ROS 2 và đội robot **TurtleBot 4 Standard** (LiDAR 2D, camera OAK-D, RPi 4, đế Create 3, dock sạc tự động) phục vụ nghiên cứu điều hướng và điều phối đa robot.
 - **Thực hành đã chạy thành công trên mô phỏng Gazebo Harmonic:**
   1. Khởi chạy mô phỏng nhà kho (`turtlebot4_gz.launch.py`) và quan sát TurtleBot 4 HMI.
   2. Đọc dữ liệu cảm biến pin (`/battery_state`) — hiểu chuẩn `percentage` từ `0.0` đến `1.0` (`1.0` = 100%), dòng xả âm (`-0.15 A`), và thời gian mô phỏng `/clock`.

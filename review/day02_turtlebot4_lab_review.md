@@ -2,7 +2,7 @@
 
 > **Ngày thực nghiệm:** 2026-12-21  
 > **Nền tảng kiểm chứng:** Ubuntu 24.04, ROS 2 Jazzy, CycloneDDS (`rmw_cyclonedds_cpp`), Eclipse Zenoh (`zenoh-bridge-ros2dds v1.9.0`), TurtleBot 4 Standard (`/robot3`).  
-> **Mục đích tài liệu:** Hệ thống hóa chuẩn xác kiến thức nền tảng (theo tài liệu ROS 2, chuẩn REP-105, Nav2 và thực nghiệm thực tế), làm rõ mối liên kết giữa các tầng hệ thống và ý nghĩa trực tiếp khi vận hành, chẩn đoán lỗi ngoài thực tế.
+> **Bối cảnh & Ý nghĩa trong bức tranh toàn cảnh:** Sau khi nắm nền tảng trên mô phỏng (Day 01), Day 02 là bước chuyển giao trực tiếp sang **robot thật trên hạ tầng mạng thực tế (Wi-Fi + Zenoh + namespace `/robot3`)**. Mục tiêu của buổi này là chứng minh và làm chủ trọn vẹn chuỗi vận hành thủ công cơ bản của một robot tự hành ngoài đời thật (**Kết nối mạng → Lái tay → Dựng bản đồ SLAM → Định vị AMCL → Tự hành Nav2**), đồng thời nhận diện các khác biệt thực tế so với mô phỏng (độ trễ mạng, QoS qua cầu Zenoh, xung đột `collision_monitor`). Đây là tầng nền tảng bắt buộc phải ổn định trước khi viết mã điều phối tự động ở Day 03.
 
 ---
 

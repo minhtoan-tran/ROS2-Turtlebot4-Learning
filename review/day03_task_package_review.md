@@ -2,7 +2,7 @@
 
 > **Ngày thực nghiệm:** 2026-12-22  
 > **Nền tảng kiểm chứng:** ROS 2 Jazzy (`ament_python`, `colcon`), package `tb4_task_demo`, TurtleBot 4 Standard (`/robot3`) trên bản đồ `lab_map.yaml`.  
-> **Mục đích tài liệu:** Chuẩn hóa kiến thức đóng gói phần mềm ROS 2, mô hình thực thi `rclpy` (Executor, QoS, ActionClient, Quaternion), phương pháp phân tích số liệu bất định chuyển động thực tế và xử lý triệt để các giới hạn thời gian thực của TF/Nav2 qua mạng không dây.
+> **Bối cảnh & Ý nghĩa trong bức tranh toàn cảnh:** Ở Day 02, robot mới được điều khiển ở mức **thủ công** (click chuột từng mục tiêu `Nav2 Goal` trên RViz2). Tuy nhiên, một hệ thống điều phối đa robot thực tế đòi hỏi bộ điều phối trung tâm bằng phần mềm tự động giao chuỗi nhiệm vụ, theo dõi tiến độ và đánh giá thời gian hoàn thành. Do đó, Day 03 thực hiện bước chuyển từ **vận hành giao diện sang lập trình tự động hóa** bằng một ROS 2 Python package chuẩn (`tb4_task_demo`) gọi Action `/robot3/navigate_to_pose`, đồng thời **đo trực tiếp sai lệch giữa thời gian dự kiến ($d/v$) và thời gian thực tế** — tạo dữ liệu thực chứng đầu tiên về bất định chuyển động cho tầng thuật toán phân nhiệm đa robot về sau.
 
 ---
 

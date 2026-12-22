@@ -86,7 +86,7 @@ Terminal 3 — Lai tay cham rai 1 vong quanh phong lab bang teleop:
 
 Terminal 4 — Luu ban do sau khi quet xong (uu tien goi Service):
   mkdir -p ~/New_Era/ROS2-Learning/docs/maps
-  ros2 service call /slam_toolbox/save_map slam_toolbox/srv/SaveMap "{name: {data: '/home/ton/New_Era/ROS2-Learning/docs/maps/lab_map'}}"
+  ros2 service call /slam_toolbox/save_map slam_toolbox/srv/SaveMap "{name: {data: '<WORKSPACE_DIR>/maps/lab_map'}}"
   ls -lh ~/New_Era/ROS2-Learning/docs/maps/lab_map.*
   * Kiem tra: file .pgm phai tu vai chuc KB tro len (khong phai 60 bytes!).
   * (Cach du phong: ros2 run nav2_map_server map_saver_cli -f ... --ros-args -p save_map_timeout:=10.0)
