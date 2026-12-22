@@ -25,11 +25,10 @@ Kho lưu trữ tài liệu kỹ thuật, cấu hình, mã nguồn và kết qu�
 ```text
 ROS2-Learning/
 ├── README.md                                   # Tổng quan repo, thứ tự đọc tài liệu, quickstart & nhật ký theo ngày
-├── assets/                                     # Ảnh chụp kết quả thực hành & debug (RViz2, SLAM, Nav2)
-│   ├── slam_map_saved.jpg                      # Lưu thành công bản đồ lab_map từ /robot3/map
-│   ├── nav2_localization_rviz.jpg              # RViz2 đã định vị AMCL khớp bản đồ trên /robot3
-│   ├── nav2_path_costmap.jpg                   # Global Path + Local/Global Costmap trong Nav2
-│   └── nav2_active_ready.jpg                   # Trạng thái hoàn chỉnh (Localization + Navigation active, LaserScan Ok)
+├── assets/                                     # Ảnh chụp kết quả thực hành theo 3 giai đoạn (SLAM, AMCL, Nav2)
+│   ├── slam_map_saved.jpg                      # Giai đoạn 1 (SLAM): Lưu thành công lab_map từ /robot3/map
+│   ├── amcl_scan_aligned.jpg                   # Giai đoạn 2 (AMCL): RobotModel Ok, tia LaserScan khớp tường đen
+│   └── nav2_active_ready.jpg                   # Giai đoạn 3 (Nav2): Localization + Navigation active, đủ Costmap
 ├── config/                                     # File cấu hình Nav2 đã tối ưu cho mạng Zenoh tại lab
 │   └── nav2_robot3.yaml                        # Bypass collision_monitor + transform_tolerance: 2.0
 ├── docs/                                       # Tài liệu kỹ thuật & sổ tay thực hành
@@ -133,14 +132,15 @@ ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_s
 | **A → B** (rẽ góc 90°) | 2.01 m | ~2.04 m | 10.0 s | **14.1 s** | **+4.0 s (+40%)** |
 | **B → C** (vòng qua dãy bàn) | 3.14 m | ~4.08 m | 15.7 s | **24.7 s** | **+9.0 s (+57%)** |
 
-### Hình ảnh minh họa
+### Hình ảnh minh họa theo 3 giai đoạn
 
+**1. SLAM — Lưu thành công bản đồ `lab_map` (`137 × 406 @ 0.05 m/pix`):**
 ![Lưu thành công bản đồ lab_map từ /robot3/map](assets/slam_map_saved.jpg)
 
-![Định vị AMCL thành công trên RViz2](assets/nav2_localization_rviz.jpg)
+**2. Localization (AMCL) — `RobotModel: Status Ok`, tia đỏ `LaserScan` khớp khít tường đen:**
+![Định vị AMCL khớp tia LaserScan với tường bản đồ](assets/amcl_scan_aligned.jpg)
 
-![Global Path và Local/Global Costmap trong Nav2](assets/nav2_path_costmap.jpg)
-
+**3. Navigation (Nav2) — `Localization: active`, `Navigation: active`, `LaserScan: Status Ok`, đầy đủ Local & Global Costmap:**
 ![Trạng thái hoàn chỉnh trên RViz2: Localization active, Navigation active, LaserScan Ok](assets/nav2_active_ready.jpg)
 
 ---
