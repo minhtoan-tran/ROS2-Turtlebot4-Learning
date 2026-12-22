@@ -1,22 +1,22 @@
-# ROS2-Learning — Tài liệu Học tập & Thực nghiệm TurtleBot 4 (Nhóm KLTN)
+# ROS2-Turtlebot4-Learning
 
-Kho lưu trữ tài liệu, cấu hình, mã nguồn và nhật ký thực nghiệm **ROS 2 Jazzy** trên nền tảng **TurtleBot 4 Standard** (đồng bộ qua GitHub cho nhóm KLTN 3 thành viên: **Toàn – Đan – Trường**, định hướng điều phối 5 robot có xét bất định chuyển động & truyền thông theo *Zhe Liu et al., IEEE T-ASE 2021*).
+Kho lưu trữ tài liệu kỹ thuật, cấu hình, mã nguồn và kết quả thực nghiệm **ROS 2 Jazzy** trên nền tảng **TurtleBot 4 Standard**, được tổ chức và cập nhật theo từng ngày làm việc, phục vụ nghiên cứu điều phối đa robot có xét bất định chuyển động và truyền thông (tham chiếu *Zhe Liu et al., IEEE T-ASE 2021*).
 
 ---
 
-## Lộ trình đọc nhanh cho thành viên trong nhóm (~30–45 phút)
+## Thứ tự đọc tài liệu đề xuất
 
-Nếu bạn mới bắt đầu đọc repo này để nắm toàn bộ hệ thống đã dựng tại lab, hãy đọc theo đúng thứ tự 4 bước sau:
+Để nắm trọn hệ thống từ phần cứng, hạ tầng mạng cho tới lập trình điều hướng tự động:
 
-1. **Hiểu bức tranh phần cứng, mạng Zenoh, SLAM & Nav2 (từ gốc đến ngọn):**  
-   → Đọc 5 Module trong [`review/day02_turtlebot4_lab_review.md`](review/day02_turtlebot4_lab_review.md) *(Create 3 ↔ RPi ↔ Laptop, CycloneDDS + Zenoh, cú pháp lệnh `ros2`, cây TF `map → odom → base_link`, AMCL, Nav2, Lifecycle & QoS)*.
-2. **Hiểu cách đóng gói ROS 2 Package, lập trình `ActionClient` & số liệu thực nghiệm đầu tiên:**  
-   → Đọc 4 Module trong [`review/day03_task_package_review.md`](review/day03_task_package_review.md) *(cấu trúc `tb4_task_demo`, `--symlink-install`, `ActionClient` gửi `/robot3/navigate_to_pose`, phân tích độ lệch thời gian `A → B → C`)*.
-3. **Tránh lặp lại các lỗi thực tế tại lab (đọc trước khi chạy robot thật):**  
-   → Xem sổ tay tra cứu nhanh [`docs/troubleshooting_log.md`](docs/troubleshooting_log.md) *(7 lỗi thực tế đã bắt đúng nguyên nhân gốc & cách xử lý)*.
-4. **Thực hành chạy theo hướng dẫn Quickstart bên dưới** *(tài liệu tham khảo gốc có tại [`docs/references.txt`](docs/references.txt))*.
+1. **Nền tảng phần cứng, mạng Zenoh, SLAM & Nav2 (từ gốc đến ngọn):**  
+   → [`review/day02_turtlebot4_lab_review.md`](review/day02_turtlebot4_lab_review.md) *(Create 3 ↔ RPi ↔ Laptop, CycloneDDS + Zenoh, cú pháp lệnh `ros2`, cây TF `map → odom → base_link`, AMCL, Nav2, Lifecycle & QoS)*.
+2. **Đóng gói ROS 2 Package, lập trình `ActionClient` & phân tích thực nghiệm:**  
+   → [`review/day03_task_package_review.md`](review/day03_task_package_review.md) *(cấu trúc `tb4_task_demo`, `--symlink-install`, `ActionClient` gửi `/robot3/navigate_to_pose`, phân tích sai lệch thời gian di chuyển `A → B → C`)*.
+3. **Sổ tay chẩn đoán & xử lý lỗi thực tế:**  
+   → [`docs/troubleshooting_log.md`](docs/troubleshooting_log.md) *(7 lỗi thực tế đã gặp tại lab kèm lệnh kiểm tra và nguyên nhân gốc)*.
+4. **Hướng dẫn chạy nhanh (Quickstart)** bên dưới và danh sách tài liệu gốc tại [`docs/references.txt`](docs/references.txt).
 
-> **Mẹo ôn tập sâu:** Cả 2 file trong `review/day02_*` và `review/day03_*` đều có sẵn **Prompt giảng dạy từng Module** ở đầu file — các bạn có thể tải trực tiếp lên Gemini / Notebook để học theo từng phần rồi mới làm câu hỏi tổng hợp.
+> Các file trong `review/day02_*` và `review/day03_*` được cấu trúc thành từng Module kèm prompt tự học theo trình tự *Giảng từ gốc → Đúc kết → Kiểm tra nắm ý → Ôn tập tổng hợp*.
 
 ---
 
@@ -24,7 +24,7 @@ Nếu bạn mới bắt đầu đọc repo này để nắm toàn bộ hệ th�
 
 ```text
 ROS2-Learning/
-├── README.md                                   # Trang chủ onboarding nhóm, cấu trúc, quickstart & tiến độ
+├── README.md                                   # Tổng quan repo, thứ tự đọc tài liệu, quickstart & nhật ký theo ngày
 ├── assets/                                     # Ảnh chụp kết quả thực hành & debug (RViz2, SLAM, Nav2)
 │   ├── slam_map_saved.jpg                      # Lưu thành công bản đồ lab_map từ /robot3/map
 │   ├── nav2_localization_rviz.jpg              # RViz2 đã định vị AMCL khớp bản đồ trên /robot3
@@ -146,4 +146,4 @@ ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_s
 - **2026-12-17:** Khởi tạo cấu trúc workspace `ROS2-Learning` trên Ubuntu và kết nối GitHub.
 - **2026-12-18 (Day 01):** Cài đặt đủ bộ TurtleBot 4 (ROS 2 Jazzy) + Gazebo Harmonic; thực hành `/battery_state`, Action `/undock`, `teleop_twist_keyboard` (`TwistStamped`), RViz2, SLAM Toolbox; hoàn thiện `docs/day01_lab_checklist.txt` và `review/day01_review.md`.
 - **2026-12-21 (Day 02 — Lab thực tế `/robot3`):** Kết nối robot thật qua Zenoh (`v1.9.0`), hoàn thành trọn chu trình **Driving → SLAM (`maps/lab_map.*`) → Localization (AMCL) → Navigation (Nav2)**; viết wrapper `scripts/nav2_robot.launch.py`, Action Client `scripts/send_nav_goal.py` và bài học 5 Module `review/day02_turtlebot4_lab_review.md`.
-- **2026-12-22 (Day 03 — Package `tb4_task_demo` & Thực nghiệm `A → B → C`):** Đóng gói ROS 2 Python package `ros2_ws/src/tb4_task_demo`; xử lý dứt điểm lỗi QoS `TRANSIENT_LOCAL` trên `amcl_pose` và `transform_tolerance: 2.0` trong `local_costmap`/`global_costmap`; chạy trọn vòng `A → B → C` thu số liệu thực tế (`+31%`, `+40%`, `+57%`); bổ sung sổ tay lỗi `docs/troubleshooting_log.md` và bài học 4 Module `review/day03_task_package_review.md` để chia sẻ cho cả nhóm.
+- **2026-12-22 (Day 03 — Package `tb4_task_demo` & Thực nghiệm `A → B → C`):** Đóng gói ROS 2 Python package `ros2_ws/src/tb4_task_demo`; xử lý dứt điểm lỗi QoS `TRANSIENT_LOCAL` trên `amcl_pose` và `transform_tolerance: 2.0` trong `local_costmap`/`global_costmap`; chạy trọn vòng `A → B → C` thu số liệu thực tế (`+31%`, `+40%`, `+57%`); bổ sung sổ tay lỗi `docs/troubleshooting_log.md` và bài học 4 Module `review/day03_task_package_review.md`.

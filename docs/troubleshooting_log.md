@@ -1,6 +1,6 @@
 # Sổ tay Chẩn đoán & Xử lý Lỗi Thực tế (TurtleBot 4 — ROS 2 Jazzy + Zenoh)
 
-Tài liệu tổng hợp **7 lỗi thực tế đã gặp và xử lý dứt điểm từ nguyên nhân gốc** trong quá trình thực nghiệm trên `/robot3` tại lab (21–22/12/2026), giúp các thành viên trong nhóm không mất thời gian dẫm lại cùng lỗi.
+Tài liệu tổng hợp **7 lỗi thực tế đã gặp và xử lý dứt điểm từ nguyên nhân gốc** trong quá trình thực nghiệm trên `/robot3` (21–22/12/2026), kèm lệnh chẩn đoán chuẩn và cách khắc phục.
 
 ---
 
