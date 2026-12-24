@@ -65,15 +65,15 @@ ROS2-Learning/
 [Create 3 Base] <──(CycloneDDS trên usb0)── [RPi: Zenoh Router]
 ```
 
-- **Hệ điều hành & ROS 2:** Ubuntu 24.04 + **ROS 2 Jazzy**, `ROS_DOMAIN_ID=0`, `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`, `zenoh-bridge-ros2dds v1.9.0`.
-- **Namespace:** `/robot1` – `/robot5` (thực nghiệm kiểm chứng trên `/robot3`).
+- **Hệ điều hành & ROS 2:** Ubuntu 24.04 + **ROS 2 Jazzy**, `ROS_DOMAIN_ID=0`, `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`, `zenoh-bridge-ros2dds v1.9.0` (chạy 1 tiến trình bridge độc lập cho mỗi robot qua `tb_all.sh` để cô lập lỗi).
+- **Namespace:** `/robot1` – `/robot5` (chọn đích danh khi bật bridge: `tb robot3` hoặc `tb robot1 robot3`).
 - **Quy tắc quan trọng:** `/<ns>/cmd_vel` dùng kiểu `geometry_msgs/msg/TwistStamped` (bắt buộc `-p stamped:=true` khi lái tay bằng `teleop_twist_keyboard`).
 
 ---
 
 ## Hướng dẫn chạy nhanh (Quickstart trên `/robot3`)
 
-*(Trước khi chạy các bước dưới, đảm bảo Terminal 1 đã chạy `tb` và `ros2 topic list | grep /robot3/battery_state` có phản hồi.)*
+*(Trước khi chạy các bước dưới, đảm bảo Terminal 1 đã chạy `tb robot3` — hoặc `tb robot1 robot3` khi chạy 2 robot — và `ros2 topic list | grep /robot3/battery_state` có phản hồi.)*
 
 ### 1. Tạo bản đồ mới bằng SLAM *(chỉ làm khi bố cục phòng thay đổi lớn)*
 ```bash

@@ -1,0 +1,64 @@
+================================================================
+DAY 04 LAB RUNBOOK — THU DU LIEU CSV (1 ROBOT) & TEST 2 ROBOT
+================================================================
+Chuan bi chung (Terminal 1 — dung tb_all.sh moi, chi ket noi dung robot can dung):
+  # Neu chay Phuong an B (1 robot):
+  tb robot3
+  # Neu chay Phuong an A (2 robot, vi du robot3 + robot1):
+  tb robot1 robot3
+
+  # Kiem tra robot da online va pin > 30%:
+  ros2 topic list | grep battery_state
+
+----------------------------------------------------------------
+PHUONG AN B — THU DU LIEU CSV MOTION & COMMUNICATION UNCERTAINTY (/robot3)
+----------------------------------------------------------------
+1. Terminal 2 (Localization):
+   ros2 launch turtlebot4_navigation localization.launch.py \
+     namespace:=/robot3 \
+     map:=$HOME/New_Era/ROS2-Learning/maps/lab_map.yaml
+
+2. Terminal 3 (RViz2 -> keo 2D Pose Estimate khop tuong den -> co the TAT RViz2 cho nhe may):
+   ros2 launch turtlebot4_viz view_navigation.launch.py namespace:=/robot3
+
+3. Terminal 4 (Nav2):
+   ros2 launch $HOME/New_Era/ROS2-Learning/scripts/nav2_robot.launch.py namespace:=/robot3
+
+4. Terminal 5 (Chay 4 luot: 2 luot tinh + 2 luot dong, tu dong luu CSV vao ROS2-Learning/logs/):
+   source $HOME/New_Era/ROS2-Learning/ros2_ws/install/setup.bash
+
+   # Luot 1 & 2 (Moi truong tinh, khong can duong):
+   ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_speed:=0.20 -p scenario:=static
+
+   # Luot 3 & 4 (Moi truong dong: dung chan nhe 2-3s o chang A->B roi buoc tranh):
+   ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_speed:=0.20 -p scenario:=dynamic
+
+----------------------------------------------------------------
+PHUONG AN A — CHAY DONG THOI 2 ROBOT TREN CUNG BAN DO lab_map.yaml
+(Vi du: /robot3 va /robot1 — bat Terminal 1 bang: tb robot1 robot3)
+----------------------------------------------------------------
+1. Bat Localization cho ca 2 robot (2 terminal rieng):
+   ros2 launch turtlebot4_navigation localization.launch.py \
+     namespace:=/robot3 map:=$HOME/New_Era/ROS2-Learning/maps/lab_map.yaml
+
+   ros2 launch turtlebot4_navigation localization.launch.py \
+     namespace:=/robot1 map:=$HOME/New_Era/ROS2-Learning/maps/lab_map.yaml
+
+2. Mo RViz2 lan luot cho tung robot de dat 2D Pose Estimate (xong co the tat RViz2 cho nhe):
+   ros2 launch turtlebot4_viz view_navigation.launch.py namespace:=/robot3
+   ros2 launch turtlebot4_viz view_navigation.launch.py namespace:=/robot1
+
+3. Bat Nav2 cho ca 2 robot (dung cung 1 wrapper nav2_robot.launch.py, chi doi namespace):
+   ros2 launch $HOME/New_Era/ROS2-Learning/scripts/nav2_robot.launch.py namespace:=/robot3
+   ros2 launch $HOME/New_Era/ROS2-Learning/scripts/nav2_robot.launch.py namespace:=/robot1
+
+4. Do tai CPU & RAM khi 2 bo AMCL + Nav2 cung chay:
+   htop
+
+5. Chay thu 2 tuyen doc lap truoc (sau do thu 2 tuyen co diem giao nhau o hanh lang rong):
+   # Terminal A (/robot3):
+   ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p scenario:=multi2
+   # Terminal B (/robot1 — dung file waypoints rieng de tranh de len nhau):
+   ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot1 \
+     -p waypoints_file:=$HOME/New_Era/ROS2-Learning/ros2_ws/src/tb4_task_demo/config/waypoints_robot2.yaml \
+     -p scenario:=multi2

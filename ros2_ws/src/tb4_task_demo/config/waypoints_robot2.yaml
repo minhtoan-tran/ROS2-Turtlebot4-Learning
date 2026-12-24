@@ -1,0 +1,11 @@
+# Danh sach diem nhiem vu cho robot thu 2 (vi du /robot1 hoac /robot2) tren cung lab_map.yaml
+# Khi len lab: dung Publish Point chon 2-3 diem trong khac khu vuc voi /robot3 roi dien vao day.
+waypoints:
+  - name: "R2_A"
+    x: 1.50
+    y: 1.80
+    yaw_deg: 0.0
+  - name: "R2_B"
+    x: 3.00
+    y: 1.80
+    yaw_deg: 180.0

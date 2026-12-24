@@ -45,7 +45,7 @@ Một hệ thống TurtleBot 4 vận hành trong phòng thí nghiệm được t
   [Create 3 Base] <──(CycloneDDS khóa trên usb0)── [RPi: Zenoh Router]
   ```
   - **Cô lập miền DDS:** Laptop chỉ cho CycloneDDS chạy trên loopback `lo` (`cyclonedds_laptop.xml`); RPi chỉ cho CycloneDDS chạy trên `usb0` (`cyclonedds_rpi.xml`). Không có gói multicast DDS nào lọt ra Wi-Fi.
-  - **Cầu nối có lọc (`zenoh-bridge-ros2dds v1.9.0`):** Hai đầu cầu (bắt buộc **cùng phiên bản**) nối bằng 1 kết nối TCP nén dữ liệu qua cổng `7447`. Bộ lọc `allow` trong `zenoh_both.json5` chỉ cho đi qua các interface khớp regex `^/robot[0-9]+/.*$` và chặn `service_servers: ["^$"]` để không đẩy service nội bộ của laptop xuống Create 3.
+  - **Cầu nối cô lập từng robot (`zenoh-bridge-ros2dds v1.9.0` qua `laptop/tb_all.sh`):** Thay vì dùng 1 bridge chung cho tất cả robot, script `laptop/tb_all.sh` khởi chạy **1 tiến trình `zenoh-bridge-ros2dds` độc lập cho từng robot** (*isolated fault domain* — 1 robot rớt mạng/reboot không làm gián đoạn `odom`/`scan` của các robot khác). Mỗi bridge nối TCP cổng `7447`, lọc chặt `allow` theo đúng `^/<robot>/.*$` và chặn `service_servers: ["^$"]` để không đẩy service nội bộ của laptop xuống Create 3. Có thể chọn đích danh robot cần dùng (`tb robot3` hoặc `tb robot1 robot3`) thay vì mở toàn bộ 5 robot (`tb`).
 
 > **Giá trị thực tiễn khi vận hành & debug:**  
 > - Khi `ros2 node list` trên laptop chỉ hiện `/zenoh_bridge_ros2dds` nhưng `ros2 topic list` vẫn đủ 31 topic của `/robot3`, đó là **hành vi bình thường** vì bridge đóng vai trò proxy cho toàn bộ node bên trong RPi/Create 3.  
