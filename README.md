@@ -34,7 +34,7 @@ ROS2-Learning/
 │   ├── nav2_active_ready.jpg                   # Giai đoạn 3 (Nav2): Localization + Navigation active, đủ Costmap
 │   ├── multi3_plan.png                         # Giai đoạn 4 (Multi-robot): Sơ đồ 3 tuyến song song (/robot1, /robot2, /robot3)
 │   ├── makerspace_draft_map.png                # Bản đồ nháp toàn khu Makerspace (13.40m x 27.85m, lưới tọa độ mét)
-│   └── kltn_arena_draft_map.png                # Bản đồ nháp khu vực thực nghiệm mở rộng (12.75m x 23.35m, lưới tọa độ mét)
+│   └── kltn_arena_draft_map.png                # Bản đồ vùng sàn thực nghiệm tập trung (~4.7–5.4m x 13.45m, bỏ phần tia lọt)
 ├── config/                                     # File cấu hình ROS 2 / Nav2 / DDS đã tối ưu cho hạ tầng lab
 │   ├── nav2_robot3.yaml                        # Bypass collision_monitor + transform_tolerance: 2.0
 │   └── cyclonedds_multi.xml                    # CycloneDDS loopback với MaxAutoParticipantIndex=120 cho đa robot
@@ -172,8 +172,8 @@ ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_s
 **5. SLAM Mở rộng — Bản đồ nháp toàn khu Makerspace (`13.40 m × 27.85 m`, diện tích trống ≈ `196.8 m²`):**
 ![Bản đồ nháp toàn khu Makerspace](assets/makerspace_draft_map.png)
 
-**6. SLAM Mở rộng — Bản đồ nháp khu vực sàn chạy tập trung (`12.75 m × 23.35 m`, diện tích trống ≈ `101.7 m²`):**
-![Bản đồ nháp khu vực sàn chạy tập trung](assets/kltn_arena_draft_map.png)
+**6. SLAM Mở rộng — Vùng sàn thực nghiệm tập trung (đã cắt bỏ phần tia lọt qua cửa/hành lang: rộng lọt lòng `4.7–5.4 m`, dài `13.45 m`, diện tích trống thực tế ≈ `68.7 m²`):**
+![Bản đồ vùng sàn thực nghiệm tập trung](assets/kltn_arena_draft_map.png)
 
 ---
 
