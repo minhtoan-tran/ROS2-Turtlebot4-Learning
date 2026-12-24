@@ -32,8 +32,10 @@ ROS2-Learning/
 ├── config/                                     # File cấu hình Nav2 đã tối ưu cho mạng Zenoh tại lab
 │   └── nav2_robot3.yaml                        # Bypass collision_monitor + transform_tolerance: 2.0
 ├── docs/                                       # Tài liệu kỹ thuật & sổ tay thực hành
+│   ├── command_playbooks.txt                   # Sổ lệnh đầy đủ chia rạch ròi theo từng kịch bản (Day 02 -> Day 04)
 │   ├── troubleshooting_log.md                  # Sổ tay 7 lỗi thực tế & lệnh chẩn đoán chuẩn tại lab
 │   ├── day01_lab_checklist.txt                 # Checklist chuẩn bị thực hành ROS 2 & TurtleBot 4
+│   ├── day04_lab_runbook.txt                   # Ghi chú chạy nhanh riêng cho buổi lab Day 04
 │   └── references.txt                          # Link tài liệu chính thức (ROS 2 Jazzy, TB4, Nav2)
 ├── maps/                                       # Bản đồ phòng lab quét bằng SLAM Toolbox trên /robot3
 │   ├── lab_map.yaml                            # Metadata bản đồ (0.05 m/pixel, origin, thresholds)

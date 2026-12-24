@@ -1,0 +1,235 @@
+================================================================================
+SỔ TAY QUY TRÌNH LỆNH CHẠY THEO KỊCH BẢN (TURTLEBOT 4 — ROS 2 JAZZY + ZENOH)
+================================================================================
+Cập nhật: 2026-12-24
+Áp dụng cho: Ubuntu 24.04 + ROS 2 Jazzy + turtlebot4_zenoh_setup (tb_all.sh)
+
+LƯU Ý CHUNG TRƯỚC KHI CHẠY MỌI KỊCH BẢN:
+1. Mỗi terminal mới (nếu ~/.bashrc chưa tự source), chạy trước:
+     source /opt/ros/jazzy/setup.bash
+     source $HOME/ros2_ws/turtlebot4_zenoh_setup/laptop/env.sh
+2. Không bao giờ chạy đồng thời SLAM (slam.launch.py) và Localization (AMCL).
+3. Luôn đặt xong 2D Pose Estimate trên RViz2 TRƯỚC khi bật Nav2.
+4. Dừng khẩn cấp: bấm Ctrl + C ở terminal task_runner hoặc terminal Nav2.
+
+
+================================================================================
+KỊCH BẢN 1 (DAY 02) — KIỂM TRA KẾT NỐI & LÁI TAY CƠ BẢN (1 ROBOT: /robot3)
+================================================================================
+Mục tiêu: Kiểm tra cầu Zenoh, đọc trạng thái pin/dock, rời dock và lái tay an toàn.
+
+--- Terminal 1: Bật cầu Zenoh riêng cho robot3 ---
+tb robot3
+
+--- Terminal 2: Kiểm tra kết nối, pin, dock và rời dock ---
+ros2 topic list | grep /robot3/battery_state
+ros2 topic echo /robot3/battery_state --field percentage --once
+ros2 topic echo /robot3/dock_status --once
+# Nếu robot đang trên dock (is_docked: true), cho rời dock:
+ros2 action send_goal /robot3/undock irobot_create_msgs/action/Undock "{}"
+
+--- Terminal 3: Mở RViz2 quan sát mô hình xe & LiDAR ---
+rviz2 --ros-args -r /tf:=/robot3/tf -r /tf_static:=/robot3/tf_static
+# Trong RViz2: Fixed Frame = odom | Add RobotModel (/robot3/robot_description)
+# Add TF | Add LaserScan (/robot3/scan, Reliability = Best Effort)
+
+--- Terminal 4: Lái tay bằng bàn phím (bắt buộc TwistStamped trên Jazzy) ---
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args \
+  -r cmd_vel:=/robot3/cmd_vel \
+  -p stamped:=true -p frame_id:=base_link \
+  -p speed:=0.2 -p turn:=0.35
+
+
+================================================================================
+KỊCH BẢN 2 (DAY 02) — QUÉT & LƯU BẢN ĐỒ MỚI BẰNG SLAM (1 ROBOT: /robot3)
+================================================================================
+Mục tiêu: Tạo bản đồ mới (lab_map.yaml + lab_map.pgm) khi bố cục phòng thay đổi lớn.
+Lưu ý: Đảm bảo đã TẮT Localization và Nav2 trước khi chạy kịch bản này.
+
+--- Terminal 1: Bật cầu Zenoh ---
+tb robot3
+
+--- Terminal 2: Chạy SLAM Toolbox ---
+ros2 launch turtlebot4_navigation slam.launch.py namespace:=/robot3
+
+--- Terminal 3: Mở RViz2 cấu hình sẵn cho SLAM/Navigation ---
+ros2 launch turtlebot4_viz view_navigation.launch.py namespace:=/robot3
+
+--- Terminal 4: Lái robot quét phòng chậm, đều và khép vòng ---
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args \
+  -r cmd_vel:=/robot3/cmd_vel \
+  -p stamped:=true -p frame_id:=base_link \
+  -p speed:=0.2 -p turn:=0.35
+
+--- Terminal 5: Lưu bản đồ (chạy khi quét xong, GIỮ Terminal 2 vẫn đang chạy) ---
+mkdir -p $HOME/New_Era/ROS2-Learning/maps
+ros2 run nav2_map_server map_saver_cli \
+  -t /robot3/map \
+  -f $HOME/New_Era/ROS2-Learning/maps/lab_map
+# Thành công khi thấy: "Map saved successfully" -> sinh ra lab_map.yaml và lab_map.pgm.
+# Sau khi lưu xong: bấm Ctrl + C tắt Terminal 2 (SLAM) và Terminal 4 (teleop).
+
+
+================================================================================
+KỊCH BẢN 3 (DAY 02) — TỰ HÀNH THỦ CÔNG TRÊN BẢN ĐỒ CÓ SẴN (CLICK NAV2 GOAL)
+================================================================================
+Mục tiêu: Định vị AMCL trên lab_map.yaml và điều hướng từng điểm bằng RViz2.
+Lưu ý: Đảm bảo đã TẮT slam.launch.py và teleop_twist_keyboard.
+
+--- Terminal 1: Bật cầu Zenoh ---
+tb robot3
+
+--- Terminal 2: Chạy Localization (map_server + AMCL) ---
+ros2 launch turtlebot4_navigation localization.launch.py \
+  namespace:=/robot3 \
+  map:=$HOME/New_Era/ROS2-Learning/maps/lab_map.yaml
+
+--- Terminal 3: Mở RViz2 & đặt 2D Pose Estimate (làm TRƯỚC Terminal 4) ---
+ros2 launch turtlebot4_viz view_navigation.launch.py namespace:=/robot3
+# Thao tác trên RViz2:
+#   1. Bấm "2D Pose Estimate", kéo mũi tên theo vị trí & hướng đầu xe (phía camera/bumper).
+#   2. Kiểm tra tia đỏ LaserScan trùng khít tường đen, Localization: active.
+
+--- Terminal 4: Chạy Nav2 (dùng wrapper đã xử lý collision_monitor & transform_tolerance) ---
+ros2 launch $HOME/New_Era/ROS2-Learning/scripts/nav2_robot.launch.py namespace:=/robot3
+# Đợi Costmap hiện đầy đủ -> bấm "Nav2 Goal" trên RViz2 chọn điểm trắng trống để robot tự đi.
+
+
+================================================================================
+KỊCH BẢN 4 (DAY 03) — GIAO CHUỖI 3 ĐIỂM TỰ ĐỘNG A -> B -> C (1 ROBOT: /robot3)
+================================================================================
+Mục tiêu: Chạy package tb4_task_demo tự động giao tuần tự 3 điểm mà không cần click RViz2.
+
+--- Bước chuẩn bị 1 lần (nếu chưa build hoặc vừa thêm file mới) ---
+cd $HOME/New_Era/ROS2-Learning/ros2_ws
+colcon build --symlink-install --packages-select tb4_task_demo
+
+--- Terminal 1: Bật cầu Zenoh ---
+tb robot3
+
+--- Terminal 2: Chạy Localization ---
+ros2 launch turtlebot4_navigation localization.launch.py \
+  namespace:=/robot3 \
+  map:=$HOME/New_Era/ROS2-Learning/maps/lab_map.yaml
+
+--- Terminal 3: Mở RViz2, đặt 2D Pose Estimate & lấy tọa độ A, B, C (nếu cần đổi điểm) ---
+ros2 launch turtlebot4_viz view_navigation.launch.py namespace:=/robot3
+# (Tùy chọn) Mở 1 terminal phụ để đọc tọa độ khi bấm nút "Publish Point" trên RViz2:
+#   ros2 topic echo /robot3/clicked_point --field point
+# Điền 3 tọa độ vào:
+#   $HOME/New_Era/ROS2-Learning/ros2_ws/src/tb4_task_demo/config/waypoints_lab.yaml
+# Sau khi xong 2D Pose Estimate, có thể TẮT RViz2 để giảm tải CPU/GPU.
+
+--- Terminal 4: Chạy Nav2 ---
+ros2 launch $HOME/New_Era/ROS2-Learning/scripts/nav2_robot.launch.py namespace:=/robot3
+
+--- Terminal 5: Kiểm tra dry_run rồi chạy thật A -> B -> C ---
+source $HOME/New_Era/ROS2-Learning/ros2_ws/install/setup.bash
+# Kiểm tra tọa độ & khoảng cách trước (robot không chạy):
+ros2 run tb4_task_demo task_runner --ros-args -p dry_run:=true
+# Chạy thật trên /robot3:
+ros2 run tb4_task_demo task_runner --ros-args \
+  -p namespace:=/robot3 \
+  -p nominal_speed:=0.20
+
+
+================================================================================
+KỊCH BẢN 5 (DAY 04 — PHƯƠNG ÁN B) — THU DỮ LIỆU CSV BẤT ĐỊNH (1 ROBOT: /robot3)
+================================================================================
+Mục tiêu: Thu 4 file CSV đo đồng thời sai lệch thời gian (motion uncertainty),
+độ trễ truyền thông (scan_latency_ms) và pin qua 2 lượt tĩnh + 2 lượt động.
+
+--- Terminal 1 -> 4: Khởi động giống hệt Kịch bản 4 ---
+# Terminal 1:
+tb robot3
+# Terminal 2:
+ros2 launch turtlebot4_navigation localization.launch.py \
+  namespace:=/robot3 map:=$HOME/New_Era/ROS2-Learning/maps/lab_map.yaml
+# Terminal 3 (đặt 2D Pose Estimate xong có thể tắt RViz2):
+ros2 launch turtlebot4_viz view_navigation.launch.py namespace:=/robot3
+# Terminal 4:
+ros2 launch $HOME/New_Era/ROS2-Learning/scripts/nav2_robot.launch.py namespace:=/robot3
+
+--- Terminal 5: Chạy 4 lượt và tự động xuất CSV vào ROS2-Learning/logs/ ---
+source $HOME/New_Era/ROS2-Learning/ros2_ws/install/setup.bash
+
+# Lượt 1 & Lượt 2 — Môi trường tĩnh (không cản đường):
+ros2 run tb4_task_demo task_runner --ros-args \
+  -p namespace:=/robot3 -p nominal_speed:=0.20 -p scenario:=static
+
+# Lượt 3 & Lượt 4 — Môi trường động (đứng chắn nhẹ 2-3s ở chặng A->B rồi tránh ra):
+ros2 run tb4_task_demo task_runner --ros-args \
+  -p namespace:=/robot3 -p nominal_speed:=0.20 -p scenario:=dynamic
+
+# Kiểm tra các file CSV vừa lưu:
+ls -lh $HOME/New_Era/ROS2-Learning/logs/
+
+
+================================================================================
+KỊCH BẢN 6 (DAY 04 — PHƯƠNG ÁN A) — CHẠY ĐỒNG THỜI 2 ROBOT (/robot3 & /robot1)
+================================================================================
+Mục tiêu: Chạy song song 2 robot trên cùng bản đồ lab_map.yaml, đo tải CPU/RAM
+và quan sát tương tác khi chạy Nav2 độc lập. (Thay /robot1 bằng robot thứ 2 nếu khác.)
+
+--- Terminal 1: Bật cầu Zenoh cô lập cho đúng 2 robot ---
+tb robot1 robot3
+
+--- Kiểm tra nhanh cả 2 robot đều online và đủ pin (>30%) ---
+ros2 topic list | grep battery_state
+ros2 topic echo /robot3/battery_state --field percentage --once
+ros2 topic echo /robot1/battery_state --field percentage --once
+
+--- Terminal 2A & 2B: Chạy Localization cho từng robot ---
+# Terminal 2A (/robot3):
+ros2 launch turtlebot4_navigation localization.launch.py \
+  namespace:=/robot3 map:=$HOME/New_Era/ROS2-Learning/maps/lab_map.yaml
+# Terminal 2B (/robot1):
+ros2 launch turtlebot4_navigation localization.launch.py \
+  namespace:=/robot1 map:=$HOME/New_Era/ROS2-Learning/maps/lab_map.yaml
+
+--- Terminal 3: Mở RViz2 lần lượt để đặt 2D Pose Estimate cho từng robot ---
+# Đặt 2D Pose Estimate cho /robot3 -> xong thì đóng RViz2:
+ros2 launch turtlebot4_viz view_navigation.launch.py namespace:=/robot3
+# Đặt 2D Pose Estimate cho /robot1 (+ lấy tọa độ điền waypoints_robot2.yaml) -> đóng RViz2:
+ros2 launch turtlebot4_viz view_navigation.launch.py namespace:=/robot1
+
+--- Terminal 4A & 4B: Chạy Nav2 cho từng robot ---
+# Terminal 4A (/robot3):
+ros2 launch $HOME/New_Era/ROS2-Learning/scripts/nav2_robot.launch.py namespace:=/robot3
+# Terminal 4B (/robot1):
+ros2 launch $HOME/New_Era/ROS2-Learning/scripts/nav2_robot.launch.py namespace:=/robot1
+
+--- Terminal 5: Giám sát tải CPU & RAM trên laptop ---
+htop
+
+--- Terminal 6A & 6B: Chạy song song 2 task_runner ---
+# Terminal 6A (/robot3):
+source $HOME/New_Era/ROS2-Learning/ros2_ws/install/setup.bash
+ros2 run tb4_task_demo task_runner --ros-args \
+  -p namespace:=/robot3 -p nominal_speed:=0.20 -p scenario:=multi2
+
+# Terminal 6B (/robot1 — dùng file waypoints riêng):
+source $HOME/New_Era/ROS2-Learning/ros2_ws/install/setup.bash
+ros2 run tb4_task_demo task_runner --ros-args \
+  -p namespace:=/robot1 -p nominal_speed:=0.20 -p scenario:=multi2 \
+  -p waypoints_file:=$HOME/New_Era/ROS2-Learning/ros2_ws/src/tb4_task_demo/config/waypoints_robot2.yaml
+
+
+================================================================================
+PHỤ LỤC — LỆNH CHẨN ĐOÁN NHANH KHI GẶP SỰ CỐ
+================================================================================
+1. Kiểm tra kết nối TCP cổng 7447 của Zenoh:
+     ss -tnp | grep 7447
+2. Kiểm tra Create 3 còn nghe lệnh cmd_vel hay không (phải có zenoh_bridge_ros2dds SUBSCRIPTION):
+     ros2 topic info -v /robot3/cmd_vel
+3. Bật lại motor LiDAR nếu nhấc tay khỏi dock mà /scan = 0 Hz:
+     ros2 service call /robot3/start_motor std_srvs/srv/Empty "{}"
+4. Kiểm tra trạng thái Lifecycle của các node Nav2:
+     ros2 lifecycle get /robot3/planner_server
+     ros2 lifecycle get /robot3/controller_server
+5. Kích hoạt lại toàn bộ dàn Nav2 khi bị hạ về inactive:
+     ros2 service call /robot3/lifecycle_manager_navigation/manage_nodes \
+       nav2_msgs/srv/ManageLifecycleNodes "{command: 0}"
+6. Xóa sạch vết bẩn trên Costmap (khi bản đồ bị loang lổ sau khi chỉnh pose):
+     ros2 service call /robot3/global_costmap/clear_entirely_global_costmap nav2_msgs/srv/ClearEntireCostmap "{}"
+     ros2 service call /robot3/local_costmap/clear_entirely_local_costmap nav2_msgs/srv/ClearEntireCostmap "{}"
