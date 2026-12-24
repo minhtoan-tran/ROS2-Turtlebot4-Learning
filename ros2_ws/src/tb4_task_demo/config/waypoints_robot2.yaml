@@ -1,11 +1,18 @@
-# Danh sach diem nhiem vu cho robot thu 2 (vi du /robot1 hoac /robot2) tren cung lab_map.yaml
-# Khi len lab: dung Publish Point chon 2-3 diem trong khac khu vuc voi /robot3 roi dien vao day.
+# Lo trinh mo rong (4 diem) cho /robot1 o hanh lang tren ben trai de dong bo thoi gian chay ~50-60s voi /robot3
 waypoints:
-  - name: "R2_A"
-    x: 1.50
-    y: 1.80
+  - name: "R1_A"
+    x: 4.60
+    y: 5.10
+    yaw_deg: 90.0
+  - name: "R1_B"
+    x: 3.90
+    y: 4.40
+    yaw_deg: -90.0
+  - name: "R1_C"
+    x: 4.50
+    y: 3.50
     yaw_deg: 0.0
-  - name: "R2_B"
-    x: 3.00
-    y: 1.80
-    yaw_deg: 180.0
+  - name: "R1_D"
+    x: 4.60
+    y: 5.10
+    yaw_deg: 90.0

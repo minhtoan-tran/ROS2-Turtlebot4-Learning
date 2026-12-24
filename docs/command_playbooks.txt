@@ -170,6 +170,9 @@ KỊCH BẢN 6 (DAY 04 — PHƯƠNG ÁN A) — CHẠY ĐỒNG THỜI 2 ROBOT (/r
 ================================================================================
 Mục tiêu: Chạy song song 2 robot trên cùng bản đồ lab_map.yaml, đo tải CPU/RAM
 và quan sát tương tác khi chạy Nav2 độc lập. (Thay /robot1 bằng robot thứ 2 nếu khác.)
+QUAN TRỌNG (BẮT BUỘC CHO >= 2 ROBOT): Ở MỌI terminal, chạy dòng này trước để tránh
+lỗi "Failed to find a free participant index for domain 0":
+  export CYCLONEDDS_URI="file://$HOME/New_Era/ROS2-Learning/config/cyclonedds_multi.xml"
 
 --- Terminal 1: Bật cầu Zenoh cô lập cho đúng 2 robot ---
 tb robot1 robot3
@@ -244,13 +247,18 @@ ros2 launch $HOME/New_Era/ROS2-Learning/scripts/nav2_robot.launch.py namespace:=
 --- Terminal 5: Đo tải CPU & RAM thực tế ---
 htop
 
---- Terminal 6A, 6B, 6C: Chạy song song 3 task_runner trên 3 vùng không cắt nhau ---
-# Nhớ: source $HOME/New_Era/ROS2-Learning/ros2_ws/install/setup.bash ở cả 3 terminal.
-ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_speed:=0.15 -p scenario:=multi3
-ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot1 -p nominal_speed:=0.15 -p scenario:=multi3 \
-  -p waypoints_file:=$HOME/New_Era/ROS2-Learning/ros2_ws/src/tb4_task_demo/config/waypoints_robot2.yaml
-ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot2 -p nominal_speed:=0.15 -p scenario:=multi3 \
-  -p waypoints_file:=$HOME/New_Era/ROS2-Learning/ros2_ws/src/tb4_task_demo/config/waypoints_robot3.yaml
+--- Terminal 6: Chạy đồng thời cả 3 robot trong 1 terminal (Ctrl+C dừng cả 3) ---
+export CYCLONEDDS_URI="file://$HOME/New_Era/ROS2-Learning/config/cyclonedds_multi.xml"
+source $HOME/New_Era/ROS2-Learning/ros2_ws/install/setup.bash
+(
+  trap 'kill 0' INT TERM
+  ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_speed:=0.15 -p scenario:=multi3 &
+  ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot1 -p nominal_speed:=0.15 -p scenario:=multi3 \
+    -p waypoints_file:=$HOME/New_Era/ROS2-Learning/ros2_ws/src/tb4_task_demo/config/waypoints_robot2.yaml &
+  ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot2 -p nominal_speed:=0.15 -p scenario:=multi3 \
+    -p waypoints_file:=$HOME/New_Era/ROS2-Learning/ros2_ws/src/tb4_task_demo/config/waypoints_robot3.yaml &
+  wait
+)
 
 
 ================================================================================
@@ -271,3 +279,8 @@ PHỤ LỤC — LỆNH CHẨN ĐOÁN NHANH KHI GẶP SỰ CỐ
 6. Xóa sạch vết bẩn trên Costmap (khi bản đồ bị loang lổ sau khi chỉnh pose):
      ros2 service call /robot3/global_costmap/clear_entirely_global_costmap nav2_msgs/srv/ClearEntireCostmap "{}"
      ros2 service call /robot3/local_costmap/clear_entirely_local_costmap nav2_msgs/srv/ClearEntireCostmap "{}"
+7. Phát bù khớp tĩnh base_link -> rplidar_link nếu /robotN/tf_static bị Zenoh ghi đè mất:
+     ros2 run tf2_ros static_transform_publisher \
+       --x -0.040 --y 0.0 --z 0.193 --roll 0.0 --pitch 0.0 --yaw 1.5707963 \
+       --frame-id base_link --child-frame-id rplidar_link \
+       --ros-args -r /tf_static:=/robot2/tf_static

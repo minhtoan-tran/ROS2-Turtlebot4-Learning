@@ -1,6 +1,6 @@
 # Sổ tay Chẩn đoán & Xử lý Lỗi Thực tế (TurtleBot 4 — ROS 2 Jazzy + Zenoh)
 
-Tài liệu tổng hợp **7 lỗi thực tế đã gặp và xử lý dứt điểm từ nguyên nhân gốc** trong quá trình thực nghiệm trên `/robot3` (21–22/12/2026), kèm lệnh chẩn đoán chuẩn và cách khắc phục.
+Tài liệu tổng hợp **9 lỗi thực tế đã gặp và xử lý dứt điểm từ nguyên nhân gốc** trong quá trình thực nghiệm trên TurtleBot 4 (21–24/12/2026), kèm lệnh chẩn đoán chuẩn và cách khắc phục.
 
 ---
 
@@ -15,6 +15,8 @@ Tài liệu tổng hợp **7 lỗi thực tế đã gặp và xử lý dứt đi
 | **5** | Nav2 vẽ đường đỏ, `Feedback: active`, nhưng robot đứng yên tại chỗ | Đo đồng thời `/robot3/cmd_vel_nav`, `/robot3/cmd_vel_smoothed`, `/robot3/cmd_vel` | Node `collision_monitor` chặn đầu ra (`cmd_vel_smoothed` có 50 gói nhưng `/robot3/cmd_vel` có **0 gói**) khi chạy qua Zenoh | Luôn chạy Nav2 qua wrapper [`scripts/nav2_robot.launch.py`](../scripts/nav2_robot.launch.py) + [`config/nav2_robot3.yaml`](../config/nav2_robot3.yaml) để remap thẳng `velocity_smoother` → `/<ns>/cmd_vel` |
 | **6** | Robot đang chạy tới gần đích thì đột ngột dừng (`status=6 ABORTED`) | Xem log Terminal Nav2: `Transform data too old when converting from map to odom` | `local_costmap` & `global_costmap` mặc định dùng `transform_tolerance = 0.3s`, quá chặt so với độ trễ TF qua Wi-Fi/Zenoh (`0.45–0.75s`) | Đã thêm `transform_tolerance: 2.0` vào `local_costmap` và `global_costmap` trong [`config/nav2_robot3.yaml`](../config/nav2_robot3.yaml); tắt RViz2 khi chạy tự động để giảm tải CPU |
 | **7** | Đế Create 3 mất phản hồi (`battery_state` & `wheel_status` biến mất, `cmd_vel` mất subscriber) | `ros2 topic info -v /robot3/cmd_vel` (mất `SUBSCRIPTION` của `zenoh_bridge_ros2dds`) | Đế Create 3 bị treo (đèn đỏ đứng yên) hoặc mất kết nối USB tạm thời | Kiểm tra đèn vòng Create 3 (đỏ nhấp nháy = hết pin → đặt lên dock; đỏ đứng yên → khởi động lại đế Create 3, đợi đèn trắng sáng ổn định 45–60s rồi bật lại `tb` 1 lần) |
+| **8** | Bật robot thứ 2/3 hoặc `task_runner` bị crash: `Failed to find a free participant index for domain 0` | Xem log `[rmw_cyclonedds_cpp]` hoặc `zenoh-bridge-ros2dds` khi khởi tạo node | `cyclonedds_laptop.xml` không khai báo `<MaxAutoParticipantIndex>`, dẫn tới hết slot participant index trên `127.0.0.1` khi chạy ≥ 2 robot | Chạy `export CYCLONEDDS_URI="file://$HOME/New_Era/ROS2-Learning/config/cyclonedds_multi.xml"` (`MaxAutoParticipantIndex=120`) ở tất cả terminal trước khi bật dàn đa robot |
+| **9** | RViz2 không hiện tia `LaserScan` dù `/robotN/scan` đang phát đều và đồng hồ khớp | Kiểm tra `/robotN/tf_static` (`TRANSIENT_LOCAL`) xem có `rplidar_link` không | `zenoh-bridge-ros2dds` giữ `KEEP_LAST(1)` trên `/tf_static` khiến gói 24 khớp Create 3 ghi đè mất gói chứa `base_link → rplidar_link` | Chạy node phát bù trên laptop: `ros2 run tf2_ros static_transform_publisher --x -0.040 --y 0.0 --z 0.193 --roll 0.0 --pitch 0.0 --yaw 1.5707963 --frame-id base_link --child-frame-id rplidar_link --ros-args -r /tf_static:=/robotN/tf_static` |
 
 ---
 

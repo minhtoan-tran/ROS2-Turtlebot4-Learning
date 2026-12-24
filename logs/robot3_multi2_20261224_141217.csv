@@ -1,0 +1,4 @@
+timestamp,robot_ns,scenario,waypoint,status,d_euclidean_m,d_path_m,v_nom_mps,t_est_s,t_actual_s,delta_t_s,v_eff_mps,scan_latency_mean_ms,scan_latency_max_ms,battery_start_pct,battery_end_pct
+2026-12-24T14:11:39,/robot3,multi2,A,OK,2.43,2.721,0.2,12.15,14.0,1.85,0.194,4.8,129.6,,71.0
+2026-12-24T14:11:50,/robot3,multi2,B,OK,2.307,2.282,0.2,11.53,11.1,-0.43,0.206,3.8,71.6,71.0,70.0
+2026-12-24T14:12:17,/robot3,multi2,C,OK,3.002,4.109,0.2,15.01,27.2,12.19,0.151,1.1,118.5,70.0,70.0

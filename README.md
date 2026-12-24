@@ -10,11 +10,14 @@ Kho lưu trữ tài liệu kỹ thuật, cấu hình, mã nguồn và kết qu�
 
 1. **Nền tảng phần cứng, mạng Zenoh, SLAM & Nav2 (từ gốc đến ngọn):**  
    → [`review/day02_turtlebot4_lab_review.md`](review/day02_turtlebot4_lab_review.md) *(Create 3 ↔ RPi ↔ Laptop, CycloneDDS + Zenoh, cú pháp lệnh `ros2`, cây TF `map → odom → base_link`, AMCL, Nav2, Lifecycle & QoS)*.
-2. **Đóng gói ROS 2 Package, lập trình `ActionClient` & phân tích thực nghiệm:**  
+2. **Đóng gói ROS 2 Package, lập trình `ActionClient` & phân tích thực nghiệm đơn robot:**  
    → [`review/day03_task_package_review.md`](review/day03_task_package_review.md) *(cấu trúc `tb4_task_demo`, `--symlink-install`, `ActionClient` gửi `/robot3/navigate_to_pose`, phân tích sai lệch thời gian di chuyển `A → B → C`)*.
-3. **Sổ tay chẩn đoán & xử lý lỗi thực tế:**  
-   → [`docs/troubleshooting_log.md`](docs/troubleshooting_log.md) *(7 lỗi thực tế đã gặp tại lab kèm lệnh kiểm tra và nguyên nhân gốc)*.
-4. **Hướng dẫn chạy nhanh (Quickstart)** bên dưới và danh sách tài liệu gốc tại [`docs/references.txt`](docs/references.txt).
+3. **Vận hành đa robot đồng thời (2–3 robot), tối ưu CycloneDDS & thống kê 18 CSV:**  
+   → [`review/day04_multirobot_lab_review.md`](review/day04_multirobot_lab_review.md) *(`tb_all.sh` cô lập từng robot, `MaxAutoParticipantIndex=120`, phân tích 53 chặng thực nghiệm & đường cong tải CPU/RAM)*.
+4. **Sổ tay chẩn đoán & xử lý lỗi thực tế:**  
+   → [`docs/troubleshooting_log.md`](docs/troubleshooting_log.md) *(9 lỗi thực tế đã gặp kèm lệnh kiểm tra và nguyên nhân gốc)*.
+5. **Sổ lệnh chạy rạch ròi theo từng kịch bản:**  
+   → [`docs/command_playbooks.txt`](docs/command_playbooks.txt) *(đủ lệnh từ Day 02 đến kịch bản 3 robot đồng thời)* và tài liệu gốc tại [`docs/references.txt`](docs/references.txt).
 
 > Các file trong `review/day02_*` và `review/day03_*` được cấu trúc thành từng Module kèm prompt tự học theo trình tự *Giảng từ gốc → Đúc kết → Kiểm tra nắm ý → Ôn tập tổng hợp*.
 
@@ -25,31 +28,35 @@ Kho lưu trữ tài liệu kỹ thuật, cấu hình, mã nguồn và kết qu�
 ```text
 ROS2-Learning/
 ├── README.md                                   # Tổng quan repo, thứ tự đọc tài liệu, quickstart & nhật ký theo ngày
-├── assets/                                     # Ảnh chụp kết quả thực hành theo 3 giai đoạn (SLAM, AMCL, Nav2)
+├── assets/                                     # Ảnh chụp kết quả thực hành theo giai đoạn (SLAM, AMCL, Nav2, 3-robot)
 │   ├── slam_map_saved.jpg                      # Giai đoạn 1 (SLAM): Lưu thành công lab_map từ /robot3/map
 │   ├── amcl_scan_aligned.jpg                   # Giai đoạn 2 (AMCL): RobotModel Ok, tia LaserScan khớp tường đen
-│   └── nav2_active_ready.jpg                   # Giai đoạn 3 (Nav2): Localization + Navigation active, đủ Costmap
-├── config/                                     # File cấu hình Nav2 đã tối ưu cho mạng Zenoh tại lab
-│   └── nav2_robot3.yaml                        # Bypass collision_monitor + transform_tolerance: 2.0
+│   ├── nav2_active_ready.jpg                   # Giai đoạn 3 (Nav2): Localization + Navigation active, đủ Costmap
+│   └── multi3_plan.png                         # Giai đoạn 4 (Multi-robot): Sơ đồ 3 tuyến song song (/robot1, /robot2, /robot3)
+├── config/                                     # File cấu hình ROS 2 / Nav2 / DDS đã tối ưu cho hạ tầng lab
+│   ├── nav2_robot3.yaml                        # Bypass collision_monitor + transform_tolerance: 2.0
+│   └── cyclonedds_multi.xml                    # CycloneDDS loopback với MaxAutoParticipantIndex=120 cho đa robot
 ├── docs/                                       # Tài liệu kỹ thuật & sổ tay thực hành
 │   ├── command_playbooks.txt                   # Sổ lệnh đầy đủ chia rạch ròi theo từng kịch bản (Day 02 -> Day 04)
-│   ├── troubleshooting_log.md                  # Sổ tay 7 lỗi thực tế & lệnh chẩn đoán chuẩn tại lab
+│   ├── troubleshooting_log.md                  # Sổ tay 9 lỗi thực tế & lệnh chẩn đoán chuẩn tại lab
 │   ├── day01_lab_checklist.txt                 # Checklist chuẩn bị thực hành ROS 2 & TurtleBot 4
 │   ├── day04_lab_runbook.txt                   # Ghi chú chạy nhanh riêng cho buổi lab Day 04
 │   └── references.txt                          # Link tài liệu chính thức (ROS 2 Jazzy, TB4, Nav2)
+├── logs/                                       # Bộ dữ liệu thực nghiệm CSV (18 file, 53 chặng OK 100%)
 ├── maps/                                       # Bản đồ phòng lab quét bằng SLAM Toolbox trên /robot3
 │   ├── lab_map.yaml                            # Metadata bản đồ (0.05 m/pixel, origin, thresholds)
 │   └── lab_map.pgm                             # Ảnh OccupancyGrid (137 x 406 pixel ≈ 6.85m x 20.3m)
-├── review/                                     # Bài giảng sâu theo từng Module & câu hỏi ôn tập (.md)
+├── review/                                     # Sổ tay kỹ thuật & bài giảng theo từng Module (.md)
 │   ├── day01_review.md                         # Day 01: Mô phỏng Gazebo Harmonic & nền tảng ROS 2
 │   ├── day02_turtlebot4_lab_review.md          # Day 02: Thực tế /robot3 (Driving, SLAM, AMCL, Nav2)
-│   └── day03_task_package_review.md            # Day 03: Package tb4_task_demo & thực nghiệm A -> B -> C
+│   ├── day03_task_package_review.md            # Day 03: Package tb4_task_demo & thực nghiệm A -> B -> C
+│   └── day04_multirobot_lab_review.md          # Day 04: Đa robot đồng thời (2–3 xe), CycloneDDS & thống kê 18 CSV
 ├── ros2_ws/src/                                # ROS 2 Workspace chứa các package tự phát triển
-│   └── tb4_task_demo/                          # Package Python giao chuỗi nhiệm vụ Nav2 & đo sai số thời gian
+│   └── tb4_task_demo/                          # Package Python giao chuỗi nhiệm vụ Nav2 & ghi log CSV bất định
 │       ├── package.xml                         # Khai báo package & dependencies
 │       ├── setup.py                            # Entry point: ros2 run tb4_task_demo task_runner
-│       ├── config/waypoints_lab.yaml           # Tọa độ 3 điểm A, B, C trong khung 'map'
-│       └── tb4_task_demo/task_runner.py        # Node ActionClient + đo t_est vs t_actual
+│       ├── config/waypoints_*.yaml             # Tọa độ tuyến cho /robot3, /robot1 và /robot2
+│       └── tb4_task_demo/task_runner.py        # Node ActionClient + đo t_est/t_actual/scan_latency/battery -> CSV
 └── scripts/                                    # Script tiện ích dùng chung cho nhiều robot (/robot1../robot5)
     ├── nav2_robot.launch.py                    # Wrapper Nav2 remap velocity_smoother -> /<ns>/cmd_vel
     └── send_nav_goal.py                        # Script độc lập gửi 1 mục tiêu tới /<ns>/navigate_to_pose
@@ -134,7 +141,18 @@ ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_s
 | **A → B** (rẽ góc 90°) | 2.01 m | ~2.04 m | 10.0 s | **14.1 s** | **+4.0 s (+40%)** |
 | **B → C** (vòng qua dãy bàn) | 3.14 m | ~4.08 m | 15.7 s | **24.7 s** | **+9.0 s (+57%)** |
 
-### Hình ảnh minh họa theo 3 giai đoạn
+### Tổng hợp bộ dữ liệu thực nghiệm Day 04 (18 file CSV — `53 / 53` chặng `OK` 100%)
+
+| Kịch bản | Số chặng (`n`) | Vận tốc hiệu dụng $v_{\text{eff}}$ ($\mu \pm \sigma$) | Độ lệch TB $\overline{\Delta t}$ | `scan_lat_max` (trung vị / đỉnh) |
+| :--- | :---: | :---: | :---: | :---: |
+| **`static`** (1 robot `/robot3`) | 6 | `0.172 ± 0.020 m/s` | `+4.12 s` | `81.2 ms` / `2694.2 ms` |
+| **`dynamic`** (1 robot `/robot3`, cản 2–3s) | 6 | `0.178 ± 0.015 m/s` | `+3.45 s` | `116.9 ms` / `1146.6 ms` |
+| **`multi2`** (2 robot `/robot3`, `/robot1`) | 14 | `0.177 ± 0.052 m/s` | `+3.72 s` | `73.7 ms` / `238.7 ms` |
+| **`multi3`** (3 robot `/robot1`, `/robot2`, `/robot3`) | 27 | `0.164 ± 0.042 m/s` | `+1.13 s` | `58.5 ms` / `97.8 ms` |
+
+*(Đo tài nguyên thực tế trên laptop `i7-12700H` 16 GB RAM khi cả 3 robot đang chạy đồng thời: CPU `16.9%`, tổng ROS 2/Nav2/Zenoh RSS `2.78 GB`.)*
+
+### Hình ảnh minh họa theo 4 giai đoạn
 
 **1. SLAM — Lưu thành công bản đồ `lab_map` (`137 × 406 @ 0.05 m/pix`):**
 ![Lưu thành công bản đồ lab_map từ /robot3/map](assets/slam_map_saved.jpg)
@@ -144,6 +162,9 @@ ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_s
 
 **3. Navigation (Nav2) — `Localization: active`, `Navigation: active`, `LaserScan: Status Ok`, đầy đủ Local & Global Costmap:**
 ![Trạng thái hoàn chỉnh trên RViz2: Localization active, Navigation active, LaserScan Ok](assets/nav2_active_ready.jpg)
+
+**4. Multi-Robot (3 xe đồng thời) — Sơ đồ phân vùng tuyến chạy song song cho `/robot1`, `/robot3`, `/robot2`:**
+![Sơ đồ 3 robot chạy song song trên bản đồ chung lab_map](assets/multi3_plan.png)
 
 ---
 
@@ -155,3 +176,4 @@ ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_s
 | **2026-12-18 (Day 01)** | Làm quen tư duy phân tán ROS 2 Jazzy và vận hành TurtleBot 4 trên **mô phỏng Gazebo Harmonic** trước khi tiếp xúc phần cứng thật, giảm rủi ro cấu hình sai. | Cài đặt đủ bộ TurtleBot 4 + Gazebo; chạy thử `/battery_state`, Action `/undock`, `teleop_twist_keyboard` (`TwistStamped`), RViz2, SLAM Toolbox; hoàn thiện [`docs/day01_lab_checklist.txt`](docs/day01_lab_checklist.txt) và [`review/day01_review.md`](review/day01_review.md). |
 | **2026-12-21 (Day 02)** | Chuyển từ mô phỏng sang **robot thật `/robot3` trên hạ tầng Wi-Fi + Zenoh**, nhằm thiết lập và kiểm chứng chuỗi tự hành thủ công cơ bản (**Driving → SLAM → AMCL → Nav2**) làm nền ổn định trước khi lập trình tự động hóa. | Quét & lưu bản đồ [`maps/lab_map.{yaml,pgm}`](maps/lab_map.yaml); định vị AMCL + tự hành Nav2 thành công nhờ wrapper [`scripts/nav2_robot.launch.py`](scripts/nav2_robot.launch.py) (bypass `collision_monitor`); viết [`scripts/send_nav_goal.py`](scripts/send_nav_goal.py) và sổ tay 5 Module [`review/day02_turtlebot4_lab_review.md`](review/day02_turtlebot4_lab_review.md). |
 | **2026-12-22 (Day 03)** | Chuyển từ **click tay RViz2 sang giao chuỗi nhiệm vụ tự động bằng ROS 2 Package chuẩn**, đồng thời thu số liệu thực chứng đầu tiên về sai lệch thời gian di chuyển (bất định chuyển động) phục vụ thiết kế thuật toán điều phối đa robot. | Đóng gói [`ros2_ws/src/tb4_task_demo`](ros2_ws/src/tb4_task_demo) (`ament_python`, `--symlink-install`); khắc phục lỗi QoS `TRANSIENT_LOCAL` trên `amcl_pose` và `transform_tolerance: 2.0` trong `local_costmap`/`global_costmap`; hoàn tất chuỗi `A → B → C` (`+31%`, `+40%`, `+57%`); bổ sung [`docs/troubleshooting_log.md`](docs/troubleshooting_log.md) và sổ tay 4 Module [`review/day03_task_package_review.md`](review/day03_task_package_review.md). |
+| **2026-12-24 (Day 04)** | Thực hiện bước nhảy từ **1 robot sang vận hành đồng thời 2–3 robot** trên cùng bản đồ `lab_map.yaml`, kiểm chứng giới hạn CycloneDDS/Wi-Fi/CPU/RAM của laptop và thu thập bộ dữ liệu CSV có cấu trúc về bất định chuyển động & truyền thông. | Cập nhật kiến trúc `tb_all.sh` cô lập từng robot; xử lý lỗi `MaxAutoParticipantIndex=120` ([`config/cyclonedds_multi.xml`](config/cyclonedds_multi.xml)) và phát bù `rplidar_link` trên `/robot2`; thu **18 file CSV (`53/53` chặng `OK` 100%)** across `static/dynamic/multi2/multi3`; đo tải 3 robot chạy song song chỉ `16.9% CPU` và `2.78 GB RSS`; hoàn thiện [`docs/command_playbooks.txt`](docs/command_playbooks.txt) và sổ tay [`review/day04_multirobot_lab_review.md`](review/day04_multirobot_lab_review.md). |
