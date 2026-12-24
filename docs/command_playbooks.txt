@@ -216,6 +216,44 @@ ros2 run tb4_task_demo task_runner --ros-args \
 
 
 ================================================================================
+KỊCH BẢN 7 (DAY 04 MỞ RỘNG) — CHẠY ĐỒNG THỜI 3 ROBOT (/robot1, /robot2, /robot3)
+================================================================================
+Mục tiêu: Kiểm chứng chạy song song 3 robot trên cùng lab_map.yaml và đo CPU/RAM
+trên laptop làm cơ sở mở rộng lên 5 robot. (Thay tên namespace nếu dùng robot khác.)
+
+--- Terminal 1: Bật cầu Zenoh cô lập cho đúng 3 robot ---
+tb robot1 robot2 robot3
+# Kiểm tra đủ 3 robot online & pin > 30%:
+ros2 topic list | grep battery_state
+
+--- Terminal 2A, 2B, 2C: Chạy Localization cho từng robot ---
+ros2 launch turtlebot4_navigation localization.launch.py namespace:=/robot1 map:=$HOME/New_Era/ROS2-Learning/maps/lab_map.yaml
+ros2 launch turtlebot4_navigation localization.launch.py namespace:=/robot2 map:=$HOME/New_Era/ROS2-Learning/maps/lab_map.yaml
+ros2 launch turtlebot4_navigation localization.launch.py namespace:=/robot3 map:=$HOME/New_Era/ROS2-Learning/maps/lab_map.yaml
+
+--- Terminal 3: Mở RViz2 TUẦN TỰ từng con đặt 2D Pose Estimate rồi ĐÓNG RViz2 ---
+ros2 launch turtlebot4_viz view_navigation.launch.py namespace:=/robot1   # đặt pose xong -> tắt RViz2
+ros2 launch turtlebot4_viz view_navigation.launch.py namespace:=/robot2   # đặt pose xong -> tắt RViz2
+ros2 launch turtlebot4_viz view_navigation.launch.py namespace:=/robot3   # đặt pose xong -> tắt RViz2
+
+--- Terminal 4A, 4B, 4C: Chạy Nav2 cho cả 3 robot ---
+ros2 launch $HOME/New_Era/ROS2-Learning/scripts/nav2_robot.launch.py namespace:=/robot1
+ros2 launch $HOME/New_Era/ROS2-Learning/scripts/nav2_robot.launch.py namespace:=/robot2
+ros2 launch $HOME/New_Era/ROS2-Learning/scripts/nav2_robot.launch.py namespace:=/robot3
+
+--- Terminal 5: Đo tải CPU & RAM thực tế ---
+htop
+
+--- Terminal 6A, 6B, 6C: Chạy song song 3 task_runner trên 3 vùng không cắt nhau ---
+# Nhớ: source $HOME/New_Era/ROS2-Learning/ros2_ws/install/setup.bash ở cả 3 terminal.
+ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_speed:=0.15 -p scenario:=multi3
+ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot1 -p nominal_speed:=0.15 -p scenario:=multi3 \
+  -p waypoints_file:=$HOME/New_Era/ROS2-Learning/ros2_ws/src/tb4_task_demo/config/waypoints_robot2.yaml
+ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot2 -p nominal_speed:=0.15 -p scenario:=multi3 \
+  -p waypoints_file:=$HOME/New_Era/ROS2-Learning/ros2_ws/src/tb4_task_demo/config/waypoints_robot3.yaml
+
+
+================================================================================
 PHỤ LỤC — LỆNH CHẨN ĐOÁN NHANH KHI GẶP SỰ CỐ
 ================================================================================
 1. Kiểm tra kết nối TCP cổng 7447 của Zenoh:
