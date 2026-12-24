@@ -32,7 +32,7 @@ TAI LIEU THAM KHAO CHINH THUC — ROS 2 JAZZY & TURTLEBOT 4
 - Mo phong Gazebo (Simulation):
   https://turtlebot.github.io/turtlebot4-user-manual/software/turtlebot4_simulator.html
 
-3. NAV2 & SLAM TOOLBOX (Chuan bi cho giai doan sau & KLTN)
+3. NAV2 & SLAM TOOLBOX (Chuan bi cho giai doan sau)
 ----------------------------------------------------------------
 - Nav2 Documentation (Jazzy):
   https://docs.nav2.org/
@@ -40,11 +40,3 @@ TAI LIEU THAM KHAO CHINH THUC — ROS 2 JAZZY & TURTLEBOT 4
   https://github.com/SteveMacenski/slam_toolbox
 - iRobot Create 3 Docs (Create 3 actions: Dock, Undock, /battery_state...):
   https://iroboteducation.github.io/create3_docs/
-
-4. BAI BAO THAM CHIEU KLTN
-----------------------------------------------------------------
-- Zhe Liu, Hesheng Wang, Huanshu Wei, Ming Liu, Yun-Hui Liu (2021):
-  "Prediction, Planning, and Coordination of Thousand-Warehousing-Robot
-  Networks With Motion and Communication Uncertainties"
-  IEEE Transactions on Automation Science and Engineering (T-ASE),
-  Vol. 18, No. 4, pp. 1705-1717, Oct. 2021.
