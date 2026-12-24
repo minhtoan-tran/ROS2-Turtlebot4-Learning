@@ -1,0 +1,7 @@
+image: kltn_arena_draft_map.pgm
+mode: trinary
+resolution: 0.050
+origin: [-19.936, -28.617, 0]
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.196

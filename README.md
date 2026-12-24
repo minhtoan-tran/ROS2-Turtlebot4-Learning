@@ -32,7 +32,9 @@ ROS2-Learning/
 │   ├── slam_map_saved.jpg                      # Giai đoạn 1 (SLAM): Lưu thành công lab_map từ /robot3/map
 │   ├── amcl_scan_aligned.jpg                   # Giai đoạn 2 (AMCL): RobotModel Ok, tia LaserScan khớp tường đen
 │   ├── nav2_active_ready.jpg                   # Giai đoạn 3 (Nav2): Localization + Navigation active, đủ Costmap
-│   └── multi3_plan.png                         # Giai đoạn 4 (Multi-robot): Sơ đồ 3 tuyến song song (/robot1, /robot2, /robot3)
+│   ├── multi3_plan.png                         # Giai đoạn 4 (Multi-robot): Sơ đồ 3 tuyến song song (/robot1, /robot2, /robot3)
+│   ├── makerspace_draft_map.png                # Bản đồ nháp toàn khu Makerspace (13.40m x 27.85m, lưới tọa độ mét)
+│   └── kltn_arena_draft_map.png                # Bản đồ nháp khu vực thực nghiệm mở rộng (12.75m x 23.35m, lưới tọa độ mét)
 ├── config/                                     # File cấu hình ROS 2 / Nav2 / DDS đã tối ưu cho hạ tầng lab
 │   ├── nav2_robot3.yaml                        # Bypass collision_monitor + transform_tolerance: 2.0
 │   └── cyclonedds_multi.xml                    # CycloneDDS loopback với MaxAutoParticipantIndex=120 cho đa robot
@@ -44,8 +46,9 @@ ROS2-Learning/
 │   └── references.txt                          # Link tài liệu chính thức (ROS 2 Jazzy, TB4, Nav2)
 ├── logs/                                       # Bộ dữ liệu thực nghiệm CSV (18 file, 53 chặng OK 100%)
 ├── maps/                                       # Bản đồ phòng lab quét bằng SLAM Toolbox trên /robot3
-│   ├── lab_map.yaml                            # Metadata bản đồ (0.05 m/pixel, origin, thresholds)
-│   └── lab_map.pgm                             # Ảnh OccupancyGrid (137 x 406 pixel ≈ 6.85m x 20.3m)
+│   ├── lab_map.{yaml,pgm}                      # Bản đồ khu thực hành chính (137 x 406 px ≈ 6.85m x 20.30m)
+│   ├── makerspace_draft_map.{yaml,pgm}         # Bản đồ nháp toàn khu Makerspace (268 x 557 px ≈ 13.40m x 27.85m)
+│   └── kltn_arena_draft_map.{yaml,pgm}         # Bản đồ nháp khu vực thực nghiệm mở rộng (255 x 467 px ≈ 12.75m x 23.35m)
 ├── review/                                     # Sổ tay kỹ thuật & bài giảng theo từng Module (.md)
 │   ├── day01_review.md                         # Day 01: Mô phỏng Gazebo Harmonic & nền tảng ROS 2
 │   ├── day02_turtlebot4_lab_review.md          # Day 02: Thực tế /robot3 (Driving, SLAM, AMCL, Nav2)
@@ -165,6 +168,12 @@ ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_s
 
 **4. Multi-Robot (3 xe đồng thời) — Sơ đồ phân vùng tuyến chạy song song cho `/robot1`, `/robot3`, `/robot2`:**
 ![Sơ đồ 3 robot chạy song song trên bản đồ chung lab_map](assets/multi3_plan.png)
+
+**5. SLAM Mở rộng — Bản đồ nháp toàn khu Makerspace (`13.40 m × 27.85 m`, diện tích trống ≈ `196.8 m²`):**
+![Bản đồ nháp toàn khu Makerspace](assets/makerspace_draft_map.png)
+
+**6. SLAM Mở rộng — Bản đồ nháp khu vực sàn chạy tập trung (`12.75 m × 23.35 m`, diện tích trống ≈ `101.7 m²`):**
+![Bản đồ nháp khu vực sàn chạy tập trung](assets/kltn_arena_draft_map.png)
 
 ---
 
