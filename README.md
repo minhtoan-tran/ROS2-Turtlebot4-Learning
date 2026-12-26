@@ -39,7 +39,7 @@ ROS2-Learning/
 │   ├── kltn_arena_draft_map.png                # Bản đồ vùng sàn thực nghiệm tập trung (~4.7–5.4m x 13.45m, bỏ phần tia lọt)
 │   ├── fleet_direct_trajectories.png           # Điều phối trung tâm 3 robot (--direct, phân khu R/P/C/D, 6/6 OK, 76.9s)
 │   ├── fleet_direct_run2_trajectories.png      # Quỹ đạo lượt 2 với 4 lần Deadlock Breaker step-aside (6/6 OK, CTE 1.9–4.9cm)
-│   └── fleet_direct_run2.gif                   # Ảnh động GIF mô phỏng lại trực quan lượt 2 (16x replay, 4x Deadlock Breaker)
+│   └── fleet_direct_run2.gif                   # Ảnh động GIF mô phỏng lại trực quan lượt 2 (8x replay, có khoảng cách & góc lệch tường)
 ├── config/                                     # File cấu hình ROS 2 / Nav2 / DDS đã tối ưu cho hạ tầng lab
 │   ├── nav2_robot3.yaml                        # Bypass collision_monitor + transform_tolerance: 2.0
 │   └── cyclonedds_multi.xml                    # CycloneDDS loopback với MaxAutoParticipantIndex=120 cho đa robot
@@ -187,7 +187,7 @@ ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_s
 **7. Central Fleet Dispatcher (3 xe, lưới `3×4` bước `1.20 m = 2 gạch 60 cm`) — Chế độ `--direct` (`6/6 OK`, `76.9 s`, `CTE = 2.9–8.5 cm`, 2 lần khóa nút `LOCK 1 / LOCK 2`):**
 ![Sơ đồ phân khu và quỹ đạo 3 robot chế độ Direct Grid Controller](assets/fleet_direct_trajectories.png)
 
-**8. Replay trực quan Lượt 2 (GIF tua nhanh `16×` — xuất phát lệch pha, `6/6 OK`, 0 va chạm, 4 lần kích hoạt `Deadlock Breaker`):**
+**8. Replay trực quan Lượt 2 (GIF tua nhanh `8×` — xuất phát lệch pha, `6/6 OK`, 0 va chạm, 4 lần `Deadlock Breaker`, kèm khoảng cách & độ nghiêng `+2.26°` so với tường lab):**
 ![GIF minh họa chuyển động 3 robot và 4 lần Deadlock Breaker](assets/fleet_direct_run2.gif)
 
 ---
