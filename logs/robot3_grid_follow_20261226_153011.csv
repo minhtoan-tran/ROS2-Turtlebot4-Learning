@@ -1,0 +1,2 @@
+timestamp,robot_ns,preset,status,path_len_m,t_actual_s,v_eff_mps,cte_mean_m,cte_max_m,scan_lat_max_ms
+2026-12-26T15:30:11,/robot3,r3,FAIL,4.285,10.00,0.428,0.147,0.179,151.5

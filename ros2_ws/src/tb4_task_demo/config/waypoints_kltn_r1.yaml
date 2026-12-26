@@ -1,0 +1,15 @@
+# Tuyen cho /robot1 chay dong thoi 3 xe tren nua tren san KLTN (lan trai X = -11.7)
+# Xuat phat gan R1 (-11.7, -15.8) | Cach lan /robot2 1.5m (khong trung diem, 0% va cham)
+waypoints:
+  - name: "P1"
+    x: -11.70
+    y: -17.40
+    yaw: -1.5708
+  - name: "P3"
+    x: -11.70
+    y: -21.80
+    yaw: 1.5708
+  - name: "R1"
+    x: -11.70
+    y: -15.80
+    yaw: -1.5708
