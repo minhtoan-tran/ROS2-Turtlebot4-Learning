@@ -187,7 +187,7 @@ ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_s
 **7. Central Fleet Dispatcher (3 xe, lưới `3×4` bước `1.20 m = 2 gạch 60 cm`) — Chế độ `--direct` (`6/6 OK`, `76.9 s`, `CTE = 2.9–8.5 cm`, 2 lần khóa nút `LOCK 1 / LOCK 2`):**
 ![Sơ đồ phân khu và quỹ đạo 3 robot chế độ Direct Grid Controller](assets/fleet_direct_trajectories.png)
 
-**8. Replay trực quan Lượt 2 (GIF tua nhanh `8×` — xuất phát lệch pha, `6/6 OK`, 0 va chạm, 4 lần `Deadlock Breaker`, kèm khoảng cách & độ nghiêng `+2.26°` so với tường lab):**
+**8. Replay Lượt 2 (GIF tốc độ `8×` — xuất phát lệch pha, `6/6 OK`, 0 va chạm, 4 lần `Deadlock Breaker`, kèm khoảng cách & độ nghiêng `+2.26°` so với tường lab):**
 ![GIF minh họa chuyển động 3 robot và 4 lần Deadlock Breaker](assets/fleet_direct_run2.gif)
 
 ---
