@@ -15,6 +15,7 @@ import csv
 import math
 import os
 import time
+import yaml
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -24,31 +25,53 @@ import rclpy
 from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy, HistoryPolicy, qos_profile_sensor_data
+from builtin_interfaces.msg import Duration
 from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped, TwistStamped
+from irobot_create_msgs.msg import AudioNote, AudioNoteVector
 from nav_msgs.msg import Odometry, Path
 from nav2_msgs.action import FollowPath
 from sensor_msgs.msg import LaserScan
 from tf2_msgs.msg import TFMessage
 
 
-# Luoi 3x4 theo dung buoc 2 vien gach 60x60cm = 1.20m
-GRID_X = [-11.60, -10.40, -9.20]
-GRID_Y = [-15.80, -17.00, -18.20, -19.40]
+# Luoi mac dinh 3x4 (2 chieu, buoc 1.20m = 2 vien gach 60x60cm)
+GRID_X_3 = [-11.60, -10.40, -9.20]
+GRID_Y_4 = [-15.80, -17.00, -18.20, -19.40]
 
-STATIONS = {
-    'R1': (0, 0), 'R2': (1, 0), 'R3': (2, 0),  # Parking (gan ban ngoi)
-    'P1': (0, 1), 'P2': (1, 1), 'P3': (2, 1),  # Pickup row 1
-    'C1': (0, 2), 'C2': (1, 2), 'C3': (2, 2),  # Chute row 2
-    'D1': (0, 3), 'D2': (1, 3), 'D3': (2, 3),  # Drop/Chute row 3
+# Luoi 4x4 cho che do 1 chieu (--directed, lien thong manh: cot chan +r, cot le -r; hang chan -c, hang le +c)
+GRID_X_4 = [-11.80, -10.80, -9.80, -8.80]
+
+GRID_X = list(GRID_X_3)
+GRID_Y = list(GRID_Y_4)
+CUSTOM_CELLS: Optional[Dict[Tuple[int, int], Tuple[float, float]]] = None
+GRID_COLS = len(GRID_X)
+GRID_ROWS = len(GRID_Y)
+HOME_YAW_RAD = -math.pi / 2.0
+
+STATIONS_3x4 = {
+    'R1': (0, 0), 'R2': (1, 0), 'R3': (2, 0),
+    'P1': (0, 1), 'P2': (1, 1), 'P3': (2, 1),
+    'C1': (0, 2), 'C2': (1, 2), 'C3': (2, 2),
+    'D1': (0, 3), 'D2': (1, 3), 'D3': (2, 3),
 }
 
+STATIONS_4x4 = {
+    'R1': (0, 0), 'R2': (1, 0), 'R3': (2, 0),  # Parking hang 0 (bo trong goc (3,0) lam lan thoat chung cot 3!)
+    'P1': (0, 1), 'P2': (2, 1), 'P3': (3, 1),  # Pickup hang 1
+    'C1': (1, 2), 'C2': (2, 2), 'C3': (3, 2),  # Chute hang 2
+    'D1': (0, 3), 'D2': (1, 3), 'D3': (3, 3),  # Chute/Drop hang 3
+}
+
+STATIONS = dict(STATIONS_3x4)
+
+# 6 don hang chuan kho phan loai Single-Load: 100% nhan tai Tram Cap (P1-P3) -> tra tai Chute (C1-C3, D1-D3)
 DEFAULT_TASKS = [
     ('T1', 'P1', 'D1'),
     ('T2', 'P2', 'C2'),
     ('T3', 'P3', 'D3'),
-    ('T4', 'C1', 'P2'),
-    ('T5', 'D2', 'P1'),
-    ('T6', 'C3', 'P3'),
+    ('T4', 'P1', 'C1'),
+    ('T5', 'P2', 'D2'),
+    ('T6', 'P3', 'C3'),
 ]
 
 
@@ -61,34 +84,47 @@ def quat_to_yaw(q) -> float:
 
 
 def cell_to_xy(cell: Tuple[int, int]) -> Tuple[float, float]:
+    if CUSTOM_CELLS is not None:
+        return CUSTOM_CELLS[cell]
     return GRID_X[cell[0]], GRID_Y[cell[1]]
 
 
 def nearest_cell(x: float, y: float) -> Tuple[int, int]:
+    if CUSTOM_CELLS is not None:
+        return min(CUSTOM_CELLS.keys(), key=lambda c: math.hypot(CUSTOM_CELLS[c][0] - x, CUSTOM_CELLS[c][1] - y))
     best_c = min(range(len(GRID_X)), key=lambda c: abs(GRID_X[c] - x))
     best_r = min(range(len(GRID_Y)), key=lambda r: abs(GRID_Y[r] - y))
     return (best_c, best_r)
 
 
-def bfs_grid(start: Tuple[int, int], goal: Tuple[int, int], blocked: set) -> Optional[List[Tuple[int, int]]]:
+def grid_neighbors(c: int, r: int, directed: bool = False) -> List[Tuple[int, int]]:
+    nx, ny = GRID_COLS, GRID_ROWS
+    if not directed:
+        cands = [(c, r + 1), (c, r - 1), (c + 1, r), (c - 1, r)]
+    else:
+        dr = 1 if (c % 2 == 0) else -1
+        dc = -1 if (r % 2 == 0) else 1
+        cands = [(c, r + dr), (c + dc, r)]
+    return [(nc, nr) for nc, nr in cands if 0 <= nc < nx and 0 <= nr < ny]
+
+
+def bfs_grid(start: Tuple[int, int], goal: Tuple[int, int], blocked: set,
+             directed: bool = False) -> Optional[List[Tuple[int, int]]]:
     if start == goal:
         return [start]
     q = deque([(start, [start])])
     visited = {start}
     while q:
         (c, r), path = q.popleft()
-        for dc, dr in [(0, 1), (0, -1), (1, 0), (-1, 0)]:
-            nc, nr = c + dc, r + dr
-            if 0 <= nc < len(GRID_X) and 0 <= nr < len(GRID_Y):
-                nxt = (nc, nr)
-                if nxt in visited:
-                    continue
-                if nxt in blocked and nxt != goal:
-                    continue
-                if nxt == goal:
-                    return path + [nxt]
-                visited.add(nxt)
-                q.append((nxt, path + [nxt]))
+        for nxt in grid_neighbors(c, r, directed=directed):
+            if nxt in visited:
+                continue
+            if nxt in blocked and nxt != goal:
+                continue
+            if nxt == goal:
+                return path + [nxt]
+            visited.add(nxt)
+            q.append((nxt, path + [nxt]))
     return None
 
 
@@ -123,12 +159,18 @@ class RobotState:
     tf_map_odom: Optional[Tuple[float, float, float]] = None
     odom_pose: Optional[Tuple[float, float, float]] = None
     front_blocked: bool = False
+    last_vx: float = 0.0
+    last_wz: float = 0.0
+    last_cmd_t: float = 0.0
 
-    status: str = 'IDLE'  # IDLE, MOVING, WAITING_LOCK, ALIGN_HOME, DONE
+    status: str = 'IDLE'  # IDLE, MOVING, WAITING_LOCK, SERVICING, ALIGN_HOME, DONE
     direct_phase: str = 'ROTATE'  # ROTATE, DRIVE
     edge_start_t: float = 0.0
+    service_until_t: float = 0.0
+    service_stage: str = ''  # PICKUP or DROPOFF
     task_id: Optional[str] = None
     task_waypoints: List[Tuple[int, int]] = field(default_factory=list)
+    task_wp_kinds: List[str] = field(default_factory=list)  # 'PICKUP', 'DROPOFF', 'HOME'
     active_edge: Optional[Tuple[Tuple[float, float], Tuple[float, float]]] = None
     goal_future: object = None
     result_future: object = None
@@ -143,11 +185,19 @@ class RobotState:
 
 class CentralFleetDispatcher(Node):
     def __init__(self, robots: List[Tuple[str, Tuple[int, int]]], tasks: List[Tuple[str, str, str]],
-                 v_nom: float = 0.22, dry_run: bool = False, direct: bool = False):
+                 v_nom: float = 0.22, dry_run: bool = False, direct: bool = False,
+                 directed: bool = False, use_ramp: bool = True, max_w: float = 0.35,
+                 max_accel_v: float = 0.25, max_accel_w: float = 0.60, service_time: float = 2.0):
         super().__init__('central_fleet_dispatcher')
         self.v_nom = v_nom
         self.dry_run = dry_run
         self.direct = direct
+        self.directed = directed
+        self.use_ramp = use_ramp
+        self.max_w = max_w
+        self.max_accel_v = max_accel_v
+        self.max_accel_w = max_accel_w
+        self.service_time = service_time
         self.pending_tasks = list(tasks)
         self.completed_logs = []
         self.mission_start_t = time.time()
@@ -160,6 +210,7 @@ class CentralFleetDispatcher(Node):
         self.robots: Dict[str, RobotState] = {}
         self.action_clients: Dict[str, ActionClient] = {}
         self.cmd_pubs: Dict[str, object] = {}
+        self.audio_pubs: Dict[str, object] = {}
         self.cell_owner: Dict[Tuple[int, int], str] = {}
 
         for ns, home in robots:
@@ -167,6 +218,7 @@ class CentralFleetDispatcher(Node):
             self.robots[ns] = st
             self.cell_owner[home] = ns
             if not dry_run:
+                self.audio_pubs[ns] = self.create_publisher(AudioNoteVector, f'{ns}/cmd_audio', 10)
                 self.create_subscription(
                     PoseWithCovarianceStamped, f'{ns}/amcl_pose',
                     lambda msg, n=ns: self._on_amcl(n, msg), amcl_qos
@@ -244,9 +296,36 @@ class CentralFleetDispatcher(Node):
                 ang += inc
             st.front_blocked = (close_hits >= 4)
 
-    def _pub_cmd(self, ns: str, vx: float, wz: float):
+    def _play_beep(self, ns: str, kind: str):
+        """Phat tieng bip ngan tren loa Create 3: PICKUP = 1 bip cao, DROPOFF = 2 bip doi."""
+        if self.dry_run or ns not in self.audio_pubs:
+            return
+        msg = AudioNoteVector()
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.append = False
+        if kind == 'PICKUP':
+            msg.notes = [AudioNote(frequency=880, max_runtime=Duration(sec=0, nanosec=180_000_000))]
+        else:  # DROPOFF
+            msg.notes = [
+                AudioNote(frequency=660, max_runtime=Duration(sec=0, nanosec=140_000_000)),
+                AudioNote(frequency=990, max_runtime=Duration(sec=0, nanosec=160_000_000)),
+            ]
+        self.audio_pubs[ns].publish(msg)
+
+    def _pub_cmd(self, ns: str, vx: float, wz: float, immediate: bool = False):
         if self.dry_run or ns not in self.cmd_pubs:
             return
+        st = self.robots[ns]
+        now = time.time()
+        if self.use_ramp and not immediate and st.last_cmd_t > 0.0:
+            dt = max(0.01, min(0.20, now - st.last_cmd_t))
+            dv = self.max_accel_v * dt
+            dw = self.max_accel_w * dt
+            vx = max(st.last_vx - dv, min(st.last_vx + dv, float(vx)))
+            wz = max(st.last_wz - dw, min(st.last_wz + dw, float(wz)))
+        st.last_vx = float(vx)
+        st.last_wz = float(wz)
+        st.last_cmd_t = now
         tw = TwistStamped()
         tw.header.stamp = self.get_clock().now().to_msg()
         tw.header.frame_id = 'base_link'
@@ -258,7 +337,7 @@ class CentralFleetDispatcher(Node):
         if self.direct and not self.dry_run:
             for _ in range(5):
                 for ns in self.robots:
-                    self._pub_cmd(ns, 0.0, 0.0)
+                    self._pub_cmd(ns, 0.0, 0.0, immediate=True)
                 time.sleep(0.03)
 
     def wait_ready(self):
@@ -300,6 +379,7 @@ class CentralFleetDispatcher(Node):
                 st.returning_home = True
                 st.task_id = f'HOME_{st.ns.strip("/")}'
                 st.task_waypoints = [st.home_cell]
+                st.task_wp_kinds = ['HOME']
                 st.task_start_t = time.time()
                 st.task_est_dist = (abs(st.current_cell[0]-st.home_cell[0]) + abs(st.current_cell[1]-st.home_cell[1])) * 1.20
                 st.wait_total_s = 0.0
@@ -322,10 +402,14 @@ class CentralFleetDispatcher(Node):
         pick_cell, drop_cell = STATIONS[pick_name], STATIONS[drop_name]
         st.task_id = f'{tid}:{pick_name}->{drop_name}'
         st.task_waypoints = [pick_cell, drop_cell]
+        st.task_wp_kinds = ['PICKUP', 'DROPOFF']
         st.task_start_t = time.time()
-        d1 = (abs(st.current_cell[0]-pick_cell[0]) + abs(st.current_cell[1]-pick_cell[1])) * 1.20
-        d2 = (abs(pick_cell[0]-drop_cell[0]) + abs(pick_cell[1]-drop_cell[1])) * 1.20
-        st.task_est_dist = d1 + d2
+        p1_path = bfs_grid(st.current_cell, pick_cell, blocked=set(), directed=self.directed) or [st.current_cell, pick_cell]
+        p2_path = bfs_grid(pick_cell, drop_cell, blocked=set(), directed=self.directed) or [pick_cell, drop_cell]
+        def path_len(pth):
+            return sum(math.hypot(cell_to_xy(pth[i+1])[0]-cell_to_xy(pth[i])[0],
+                                  cell_to_xy(pth[i+1])[1]-cell_to_xy(pth[i])[1]) for i in range(len(pth)-1))
+        st.task_est_dist = path_len(p1_path) + path_len(p2_path)
         st.wait_total_s = 0.0
         st.cte_samples.clear()
         st.scan_latencies.clear()
@@ -388,8 +472,20 @@ class CentralFleetDispatcher(Node):
             self._pub_cmd(st.ns, 0.0, 0.0)
             return
 
+        if st.status == 'SERVICING':
+            if self.direct:
+                self._pub_cmd(st.ns, 0.0, 0.0, immediate=True)
+            if self.dry_run or time.time() >= st.service_until_t:
+                self.get_logger().info(f'  [{st.ns}] {st.service_stage} COMPLETE @ {st.current_cell} ({st.task_id})')
+                st.status = 'IDLE'
+                st.service_stage = ''
+                if not st.task_waypoints and st.task_id is not None:
+                    self._finish_task(st, 'OK')
+                    self._assign_greedy(st)
+            return
+
         if st.status == 'ALIGN_HOME':
-            e_yaw = wrap_pi(-math.pi / 2.0 - st.pose_yaw)
+            e_yaw = wrap_pi(HOME_YAW_RAD - st.pose_yaw)
             if abs(e_yaw) <= 0.07:  # +/- 4 deg
                 self._pub_cmd(st.ns, 0.0, 0.0)
                 st.status = 'DONE'
@@ -398,9 +494,9 @@ class CentralFleetDispatcher(Node):
                     f'yaw={math.degrees(st.pose_yaw):.1f} deg)'
                 )
             else:
-                wz = max(-0.50, min(0.50, 1.3 * e_yaw))
-                if abs(wz) < 0.16:
-                    wz = math.copysign(0.16, wz)
+                wz = max(-self.max_w, min(self.max_w, 1.1 * e_yaw))
+                if abs(wz) < 0.14:
+                    wz = math.copysign(0.14, wz)
                 self._pub_cmd(st.ns, 0.0, wz)
             return
 
@@ -438,25 +534,25 @@ class CentralFleetDispatcher(Node):
 
         if st.direct_phase == 'ROTATE':
             if abs(e_yaw) <= 0.06:  # +/- 3.4 deg -> khoa goc xong, chuyen sang di thang
-                self._pub_cmd(st.ns, 0.0, 0.0)
+                self._pub_cmd(st.ns, 0.0, 0.0, immediate=True)
                 st.direct_phase = 'DRIVE'
             else:
-                wz = max(-0.55, min(0.55, 1.3 * e_yaw))
-                if abs(wz) < 0.16:
-                    wz = math.copysign(0.16, wz)
+                wz = max(-self.max_w, min(self.max_w, 1.1 * e_yaw))
+                if abs(wz) < 0.14:
+                    wz = math.copysign(0.14, wz)
                 self._pub_cmd(st.ns, 0.0, wz)
         else:  # DRIVE
             # Neu lech goc qua 25 deg (vi du bi xo), quay lai pha ROTATE
             if abs(e_yaw) > 0.45:
                 st.direct_phase = 'ROTATE'
-                self._pub_cmd(st.ns, 0.0, 0.0)
+                self._pub_cmd(st.ns, 0.0, 0.0, immediate=True)
                 return
             # LiDAR Safety Stop
             if st.front_blocked:
-                self._pub_cmd(st.ns, 0.0, 0.0)
+                self._pub_cmd(st.ns, 0.0, 0.0, immediate=True)
                 return
             vx = min(self.v_nom, max(0.08, 0.85 * dist))
-            wz = max(-0.45, min(0.45, 1.5 * e_yaw))
+            wz = max(-self.max_w, min(self.max_w, 1.3 * e_yaw))
             self._pub_cmd(st.ns, vx, wz)
 
     def _finish_task(self, st: RobotState, status_str: str):
@@ -486,8 +582,21 @@ class CentralFleetDispatcher(Node):
             )
         st.task_id = None
         st.task_waypoints.clear()
+        st.task_wp_kinds.clear()
 
     def step_robot(self, st: RobotState):
+        if st.status == 'SERVICING':
+            if self.direct:
+                self._pub_cmd(st.ns, 0.0, 0.0, immediate=True)
+            if self.dry_run or time.time() >= st.service_until_t:
+                self.get_logger().info(f'  [{st.ns}] {st.service_stage} COMPLETE @ {st.current_cell} ({st.task_id})')
+                st.status = 'IDLE'
+                st.service_stage = ''
+                if not st.task_waypoints and st.task_id is not None:
+                    self._finish_task(st, 'OK')
+                    self._assign_greedy(st)
+            return
+
         if st.status == 'ALIGN_HOME':
             self._step_direct_control(st)
             return
@@ -531,8 +640,20 @@ class CentralFleetDispatcher(Node):
                     self._finish_task(st, f'FAIL({res.status if res else -1})')
             return
 
-        while st.task_waypoints and st.current_cell == st.task_waypoints[0]:
+        if st.task_waypoints and st.current_cell == st.task_waypoints[0]:
             st.task_waypoints.pop(0)
+            kind = st.task_wp_kinds.pop(0) if st.task_wp_kinds else 'HOME'
+            if kind in ('PICKUP', 'DROPOFF') and self.service_time > 0.0:
+                self._play_beep(st.ns, kind)
+                st.status = 'SERVICING'
+                st.service_stage = kind
+                st.service_until_t = time.time() + self.service_time
+                if self.direct:
+                    self._pub_cmd(st.ns, 0.0, 0.0, immediate=True)
+                self.get_logger().info(
+                    f'  [{st.ns}] {kind} START @ {st.current_cell} (wait {self.service_time:.1f}s + beep) [{st.task_id}]'
+                )
+                return
 
         if not st.task_waypoints:
             if st.task_id is not None:
@@ -542,10 +663,20 @@ class CentralFleetDispatcher(Node):
                 return
 
         target_cell = st.task_waypoints[0]
+        # Khi directed=True: TUYET DOI tuan thu 100% lan 1 chieu (khong bao gio pha luat di nguoc chieu!)
+        # Neu /robot2 dang ve HOME (1,0) ma /robot1 chua ve (0,0), giu /robot2 cho truoc (1,0) de khong chan cua vao (0,0)
+        if self.directed and st.returning_home and st.home_cell == (1, 0):
+            r1 = self.robots.get('/robot1')
+            if r1 is not None and r1.status != 'DONE' and target_cell == (1, 0):
+                if st.current_cell == (1, 1):
+                    if self.direct:
+                        self._pub_cmd(st.ns, 0.0, 0.0)
+                    return
+
         others = {cell for cell, owner in self.cell_owner.items() if owner != st.ns}
-        path = bfs_grid(st.current_cell, target_cell, blocked=others)
+        path = bfs_grid(st.current_cell, target_cell, blocked=others, directed=self.directed)
         if path is None:
-            path = bfs_grid(st.current_cell, target_cell, blocked=set())
+            path = bfs_grid(st.current_cell, target_cell, blocked=set(), directed=self.directed)
 
         if path and len(path) >= 2:
             nxt = path[1]
@@ -563,12 +694,13 @@ class CentralFleetDispatcher(Node):
                     st.wait_start_t = time.time()
                     self.get_logger().info(f'  [{st.ns}] WAITING lock on {nxt} (held by {owner})')
                 elif st.wait_start_t is not None and (time.time() - st.wait_start_t) > 2.5:
-                    # Phat hien Deadlock (vi du A cho B & B cho A): tim o trong lan can de ne duong (step-aside)
+                    # Phat hien Deadlock: tim o trong hop le (tuan thu lan 1 chieu neu directed=True)
                     c, r = st.current_cell
-                    for dc, dr in [(0, -1), (0, 1), (1, 0), (-1, 0)]:
-                        nc, nr = c + dc, r + dr
-                        cand = (nc, nr)
-                        if 0 <= nc < len(GRID_X) and 0 <= nr < len(GRID_Y) and cand not in self.cell_owner:
+                    cands = grid_neighbors(c, r, directed=self.directed)
+                    if not cands:
+                        cands = grid_neighbors(c, r, directed=False)
+                    for cand in cands:
+                        if cand not in self.cell_owner:
                             self.get_logger().warn(
                                 f'  [{st.ns}] DEADLOCK BREAKER: stepping aside {st.current_cell} -> {cand} to yield!'
                             )
@@ -623,9 +755,34 @@ class CentralFleetDispatcher(Node):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--direct', action='store_true', help='Dung Direct Grid Controller (Rotate->Straight + LiDAR Safety Stop)')
+    p.add_argument('--directed', action='store_true', help='Dung mang lan 1 chieu luan phien 4x4 (chong doi dau truc dien)')
+    p.add_argument('--grid-config', type=str, default='', help='File YAML toa do luoi tuy chinh (vd: config/grid_kltn_boxes_4x4.yaml)')
+    p.add_argument('--no-ramp', action='store_true', help='Tat velocity ramp de doi chung A/B voi ban Day 05')
+    p.add_argument('--max-w', type=float, default=0.35, help='Toc do xoay toi da (rad/s, mac dinh 0.35 chong truot gach bong)')
+    p.add_argument('--service-time', type=float, default=2.0, help='Thoi gian dung thao tac nhan/tra hang (s, mac dinh 2.0s)')
     p.add_argument('--dry-run', action='store_true', help='Mo phong logic lap lich & khoa nut khong can robot')
     p.add_argument('--v-nom', type=float, default=0.22)
     args = p.parse_args()
+
+    global CUSTOM_CELLS, GRID_COLS, GRID_ROWS, HOME_YAW_RAD
+    if args.grid_config:
+        with open(os.path.expanduser(args.grid_config)) as f:
+            gcfg = yaml.safe_load(f)
+        GRID_COLS = int(gcfg['cols'])
+        GRID_ROWS = int(gcfg['rows'])
+        HOME_YAW_RAD = float(gcfg.get('wall_forward_yaw_rad', -math.pi / 2.0))
+        CUSTOM_CELLS = {
+            tuple(int(v) for v in k.split(',')): (float(xy[0]), float(xy[1]))
+            for k, xy in gcfg['cells'].items()
+        }
+        STATIONS.clear()
+        STATIONS.update({k: tuple(v) for k, v in gcfg['stations'].items()})
+    elif args.directed:
+        GRID_X[:] = GRID_X_4
+        GRID_Y[:] = GRID_Y_4
+        GRID_COLS, GRID_ROWS = len(GRID_X), len(GRID_Y)
+        STATIONS.clear()
+        STATIONS.update(STATIONS_4x4)
 
     robots = [
         ('/robot1', STATIONS['R1']),
@@ -633,7 +790,11 @@ def main():
         ('/robot3', STATIONS['R3']),
     ]
     rclpy.init()
-    node = CentralFleetDispatcher(robots, DEFAULT_TASKS, v_nom=args.v_nom, dry_run=args.dry_run, direct=args.direct)
+    node = CentralFleetDispatcher(
+        robots, DEFAULT_TASKS, v_nom=args.v_nom, dry_run=args.dry_run,
+        direct=args.direct, directed=args.directed, use_ramp=(not args.no_ramp),
+        max_w=args.max_w, service_time=args.service_time
+    )
     try:
         node.run()
     finally:

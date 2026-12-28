@@ -1,0 +1,55 @@
+# Cau hinh AMCL tinh chinh giam troi odom tren san gach bong cho TurtleBot 4 (ROS 2 Jazzy)
+# Ke thua tu /opt/ros/jazzy/share/turtlebot4_navigation/config/localization.yaml
+# Thay doi chinh so voi mac dinh:
+#   - update_min_d: 0.25 -> 0.10 m   (so khop LiDAR moi 10cm)
+#   - update_min_a: 0.20 -> 0.08 rad (~4.5 deg -> so khop ngay trong luc dang xoay 90 deg)
+#   - max_beams:      60 -> 180      (tang 3x mat do tia khop tuong)
+#   - z_hit / z_rand: 0.5/0.5 -> 0.80/0.15 (tang trong so khop tuong trong phong kin)
+#   - pf_err:       0.05 -> 0.03, max_particles: 2500
+#   - transform_tolerance: 1.0 -> 1.5 s (phu hop do tre Wi-Fi/Zenoh tai lab)
+amcl:
+  ros__parameters:
+    alpha1: 0.18
+    alpha2: 0.15
+    alpha3: 0.18
+    alpha4: 0.15
+    alpha5: 0.15
+    base_frame_id: "base_link"
+    beam_skip_distance: 0.5
+    beam_skip_error_threshold: 0.9
+    beam_skip_threshold: 0.3
+    do_beamskip: false
+    global_frame_id: "map"
+    lambda_short: 0.1
+    laser_likelihood_max_dist: 2.0
+    laser_max_range: 12.0
+    laser_min_range: 0.15
+    laser_model_type: "likelihood_field"
+    max_beams: 180
+    max_particles: 2500
+    min_particles: 600
+    odom_frame_id: "odom"
+    pf_err: 0.03
+    pf_z: 0.99
+    recovery_alpha_fast: 0.0
+    recovery_alpha_slow: 0.0
+    resample_interval: 1
+    robot_model_type: "nav2_amcl::DifferentialMotionModel"
+    save_pose_rate: 0.5
+    sigma_hit: 0.15
+    tf_broadcast: true
+    transform_tolerance: 1.5
+    update_min_a: 0.08
+    update_min_d: 0.10
+    z_hit: 0.80
+    z_max: 0.05
+    z_rand: 0.15
+    z_short: 0.05
+    scan_topic: scan
+
+map_saver:
+  ros__parameters:
+    save_map_timeout: 5.0
+    free_thresh_default: 0.25
+    occupied_thresh_default: 0.65
+    map_subscribe_transient_local: true

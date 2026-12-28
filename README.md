@@ -16,10 +16,12 @@ Kho lưu trữ tài liệu kỹ thuật, cấu hình, mã nguồn và kết qu�
    → [`review/day04_multirobot_lab_review.md`](review/day04_multirobot_lab_review.md) *(`tb_all.sh` cô lập từng robot, `MaxAutoParticipantIndex=120`, phân tích 53 chặng thực nghiệm & đường cong tải CPU/RAM)*.
 4. **Điều phối trung tâm đa robot, Direct Grid Controller & xử lý Deadlock thực tế:**  
    → [`review/day05_central_dispatcher_review.md`](review/day05_central_dispatcher_review.md) *(tự định vị `init_pose.py`, đối chứng `FollowPath` MPPI vs `Direct Rotate→Straight`, khóa nút & phá deadlock 2 chiều)*.
-5. **Sổ tay chẩn đoán & xử lý lỗi thực tế:**  
-   → [`docs/troubleshooting_log.md`](docs/troubleshooting_log.md) *(13 lỗi thực tế đã gặp kèm lệnh kiểm tra và nguyên nhân gốc)*.
-6. **Sổ lệnh chạy rạch ròi theo từng kịch bản:**  
-   → [`docs/command_playbooks.txt`](docs/command_playbooks.txt) *(đủ lệnh từ Day 02 đến kịch bản 3 robot đồng thời)* và tài liệu gốc tại [`docs/references.txt`](docs/references.txt).
+5. **Hệ thống V3: Lưới 1 chiều `4×4`, Chống trôi định vị & Thực nghiệm lặp lại (`n = 4`, `24/24 OK`):**  
+   → [`review/day06_v3_directed_fleet_review.md`](review/day06_v3_directed_fleet_review.md) *(2 thùng mốc so le, `amcl_kltn.yaml` 180 tia, velocity ramp, bíp nhận/trả hàng 2s, `CTE = 2.13 ± 0.11 cm` trên `258.8 m` & giải mã False-Positive Deadlock Breaker)*.
+6. **Sổ tay chẩn đoán & xử lý lỗi thực tế:**  
+   → [`docs/troubleshooting_log.md`](docs/troubleshooting_log.md) *(16 lỗi thực tế đã gặp kèm lệnh kiểm tra và nguyên nhân gốc)*.
+7. **Sổ lệnh chạy rạch ròi theo từng kịch bản:**  
+   → [`docs/command_playbooks.txt`](docs/command_playbooks.txt), [`docs/drift_reduction_playbook.txt`](docs/drift_reduction_playbook.txt) và tài liệu gốc tại [`docs/references.txt`](docs/references.txt).
 
 > Các file trong `review/day02_*` và `review/day03_*` được cấu trúc thành từng Module kèm prompt tự học theo trình tự *Giảng từ gốc → Đúc kết → Kiểm tra nắm ý → Ôn tập tổng hợp*.
 
@@ -187,8 +189,11 @@ ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_s
 **7. Central Fleet Dispatcher (3 xe, lưới `3×4` bước `1.20 m = 2 gạch 60 cm`) — Chế độ `--direct` (`6/6 OK`, `76.9 s`, `CTE = 2.9–8.5 cm`, 2 lần khóa nút `LOCK 1 / LOCK 2`):**
 ![Sơ đồ phân khu và quỹ đạo 3 robot chế độ Direct Grid Controller](assets/fleet_direct_trajectories.png)
 
-**8. Replay Lượt 2 (GIF tốc độ `8×` — xuất phát lệch pha, `6/6 OK`, 0 va chạm, 4 lần `Deadlock Breaker`, kèm khoảng cách & độ nghiêng `+2.26°` so với tường lab):**
+**8. Replay Lượt 2 Day 05 (GIF tốc độ `8×` — xuất phát lệch pha, `6/6 OK`, 0 va chạm, 4 lần `Deadlock Breaker`, kèm khoảng cách & độ nghiêng `+2.26°` so với tường lab):**
 ![GIF minh họa chuyển động 3 robot và 4 lần Deadlock Breaker](assets/fleet_direct_run2.gif)
+
+**9. Hệ thống V3 Day 06 (Lưới 1 chiều `4×4` + 2 thùng mốc so le + Single-Load + bíp 2s — đã kiểm chứng `n = 4` lượt thật: `24/24 OK`, `258.8 m`, `CTE = 2.13 ± 0.11 cm`):**
+![GIF mô phỏng hệ thống V3 lưới 1 chiều 4x4 với 2 thùng mốc](assets/kltn_boxes_v3_sim.gif)
 
 ---
 
@@ -202,3 +207,4 @@ ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_s
 | **2026-12-22 (Day 03)** | Chuyển từ **click tay RViz2 sang giao chuỗi nhiệm vụ tự động bằng ROS 2 Package chuẩn**, đồng thời thu số liệu thực chứng đầu tiên về sai lệch thời gian di chuyển (bất định chuyển động) phục vụ thiết kế thuật toán điều phối đa robot. | Đóng gói [`ros2_ws/src/tb4_task_demo`](ros2_ws/src/tb4_task_demo) (`ament_python`, `--symlink-install`); khắc phục lỗi QoS `TRANSIENT_LOCAL` trên `amcl_pose` và `transform_tolerance: 2.0` trong `local_costmap`/`global_costmap`; hoàn tất chuỗi `A → B → C` (`+31%`, `+40%`, `+57%`); bổ sung [`docs/troubleshooting_log.md`](docs/troubleshooting_log.md) và sổ tay 4 Module [`review/day03_task_package_review.md`](review/day03_task_package_review.md). |
 | **2026-12-24 (Day 04)** | Thực hiện bước nhảy từ **1 robot sang vận hành đồng thời 2–3 robot** trên cùng bản đồ `lab_map.yaml`, kiểm chứng giới hạn CycloneDDS/Wi-Fi/CPU/RAM của laptop, thu thập bộ dữ liệu CSV về bất định chuyển động & truyền thông, đồng thời khảo sát SLAM mở rộng khu vực sàn chạy lớn. | Cập nhật kiến trúc `tb_all.sh` cô lập từng robot; xử lý lỗi `MaxAutoParticipantIndex=120` ([`config/cyclonedds_multi.xml`](config/cyclonedds_multi.xml)) và phát bù `rplidar_link` trên `/robot2`; thu **18 file CSV (`53/53` chặng `OK` 100%)** across `static/dynamic/multi2/multi3`; đo tải 3 robot chạy song song chỉ `16.9% CPU` và `2.78 GB RSS`; quét & đo kích thước 2 bản đồ nháp mở rộng (`makerspace_draft_map` & vùng sàn thực nghiệm `4.7–5.4 m × 13.45 m ≈ 68.7 m²`); hoàn thiện [`docs/command_playbooks.txt`](docs/command_playbooks.txt) và sổ tay [`review/day04_multirobot_lab_review.md`](review/day04_multirobot_lab_review.md). |
 | **2026-12-26 (Day 05)** | Chuyển từ chạy tuyến rời rạc sang **Điều phối Trung tâm (*Central Fleet Dispatcher*)** trên sàn mở rộng (`3×4` bước `1.20 m = 2 gạch 60 cm`), đối chứng trực tiếp Nav2 `FollowPath` (MPPI) với **Direct Grid Controller** (`Rotate → Straight`) và kiểm chứng khóa nút + phá deadlock trên 3 robot thật. | Xây dựng [`scripts/init_pose.py`](scripts/init_pose.py) (`nomotion_update` & `--auto-spin`), [`scripts/grid_path_follower.py`](scripts/grid_path_follower.py) và [`scripts/central_dispatcher.py`](scripts/central_dispatcher.py) (Node Lock + Step-Aside Deadlock Breaker); đối chứng 3 robot thật: MPPI (`6/6 OK`, `83.1 s`, `CTE` cua `25.8–26.2 cm`) vs `--direct` (`6/6 OK`, **`76.9 s`**, **`4.68 tasks/min`**, **`CTE` giảm 5–7× còn `2.9–8.5 cm`**); thu thêm **16 file CSV**; ghi nhận 4 lỗi mới vào [`docs/troubleshooting_log.md`](docs/troubleshooting_log.md) và hoàn thiện [`review/day05_central_dispatcher_review.md`](review/day05_central_dispatcher_review.md). |
+| **2026-12-28 (Day 06)** | Nâng cấp toàn diện lên **bản V3 (Lưới 1 chiều `4×4` + Bộ 4 giải pháp chống trôi định vị + Chu trình Single-Load dừng 2s kèm tiếng bíp Create 3)**, quét bản đồ thực có 2 thùng mốc so le và thu bộ dữ liệu lặp lại có ý nghĩa thống kê (`n = 4`). | Quét bản đồ [`maps/kltn_arena_boxes.{yaml,pgm}`](maps/kltn_arena_boxes.yaml) và sinh lưới xoay khớp tường [`config/grid_kltn_boxes_4x4.yaml`](config/grid_kltn_boxes_4x4.yaml) (`min_clearance = 0.44 m`); triển khai [`config/amcl_kltn.yaml`](config/amcl_kltn.yaml) (`180` tia), [`scripts/slam_localize.launch.py`](scripts/slam_localize.launch.py), velocity ramp & bíp `/cmd_audio` trong [`scripts/central_dispatcher.py`](scripts/central_dispatcher.py); chạy **4 lượt liên tiếp trên 3 robot thật (`24/24 OK`, `258.80 m`)** đạt **`CTE = 2.13 ± 0.11 cm`** (0 trôi tích lũy, giảm 6.5× vs MPPI); phát hiện và giải mã lỗi *False-Positive Deadlock Breaker* (`2.5 s`) trên lưới 1 chiều; đóng gói script chạy 1 dòng (`run_v3_init.sh`, `run_v3_fleet.sh`, `stats_v3.sh`) và hoàn thiện [`review/day06_v3_directed_fleet_review.md`](review/day06_v3_directed_fleet_review.md). |

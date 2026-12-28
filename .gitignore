@@ -10,6 +10,8 @@ log/
 *.db3
 *.mcap
 *.bag
+*.posegraph
+*.data
 
 # Python
 __pycache__/
