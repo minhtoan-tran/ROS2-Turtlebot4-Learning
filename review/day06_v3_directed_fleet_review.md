@@ -5,6 +5,19 @@
 
 ---
 
+## Prompt mẫu hỗ trợ tự học & đào sâu kiến thức
+
+```text
+Phân tích tài liệu kỹ thuật Day 06 dưới đây lần lượt theo từng Module (Module 1 đến Module 4) và dừng lại sau mỗi Module để trao đổi:
+1. Giải thích cơ chế nền tảng (toán học, kiến trúc hệ thống, tham số kỹ thuật), chỉ rõ các giả định, đánh đổi thiết kế (trade-off) và điều kiện biên gắn trực tiếp với dữ liệu thực nghiệm n=4 trong bài.
+2. Tóm lược 2–3 luận điểm kỹ thuật cốt lõi của Module.
+3. Đề xuất các nguồn tài liệu chính thức (ROS 2 Jazzy, Nav2, REP-105, slam_toolbox) hoặc bài báo khoa học gốc liên quan trực tiếp để đọc mở rộng sâu hơn về bản chất.
+4. Đặt 1 câu hỏi kiểm tra hiểu bản chất (trọng tâm vào cơ chế hoặc tình huống biên) trước khi chuyển sang Module kế tiếp.
+Sau khi hoàn thành cả 4 Module, tổng hợp mối liên hệ kiến trúc giữa các tầng hệ thống và các hướng cải tiến khả thi.
+```
+
+---
+
 ## Tóm tắt bối cảnh & Phạm vi thực nghiệm
 
 Ở Day 05, hệ thống điều phối trung tâm được triển khai chủ động trên **lưới 2 chiều (đồ thị vô hướng `3×4`)** để đối chứng trực tiếp Nav2 MPPI và bộ điều khiển trực tiếp (`--direct`). Kết quả cho thấy chế độ `--direct` giảm đáng kể sai số bám làn (`CTE`) và tải RAM, song vẫn ghi nhận hai đặc điểm cần tiếp tục nghiên cứu: (1) hiện tượng trôi vị trí khi robot xoay nhiều trên sàn gạch bóng trống, và (2) chi phí thời gian phát sinh từ các bước tránh xung đột đối đầu trên đồ thị 2 chiều.
@@ -32,9 +45,9 @@ Trong phạm vi điều kiện thử nghiệm (`n = 4`, 3 robot), hệ thống �
 - **AMCL:** Ước lượng phân bố hậu nghiệm của tư thế robot bằng tập hạt (*Monte Carlo Localization* kết hợp *KLD-Sampling*). Ưu điểm là hỗ trợ tốt bài toán khởi tạo có độ bất định ban đầu lớn (`--auto-spin`) với chi phí tính toán thấp; nhược điểm là độ chính xác chịu ảnh hưởng bởi độ phân giải lưới `0.05 m` và tập tia mẫu `max_beams`.
 - **`slam_toolbox` chế độ `localization` ([`scripts/slam_localize.launch.py`](../scripts/slam_localize.launch.py)):** Thực hiện so khớp trực tiếp toàn bộ tia quét (~550 tia) với đồ thị pose (`.posegraph`) thông qua tối ưu hóa phi tuyến (Karto / Ceres). Phương pháp này đã được cấu hình sẵn để thực hiện đối chứng A/B với AMCL trong các buổi thực nghiệm tiếp theo.
 
-### Gợi ý tìm hiểu sâu thêm (Module 1)
-- **Monte Carlo Localization & KLD-Sampling:** Chương 8, *Probabilistic Robotics* (S. Thrun, W. Burgard, D. Fox) — nguyên lý điều chỉnh động số lượng hạt theo sai khác Kullback–Leibler.
-- **Likelihood Field Sensor Model (`z_hit`, `z_rand`, `sigma_hit`):** Mô hình xác suất đo khoảng cách tia laser và tác động của từng tham số trong AMCL.
+### Gợi ý tìm hiểu sâu thêm & Tài liệu tham khảo (Module 1)
+- **Monte Carlo Localization & KLD-Sampling:** Chương 8, [Probabilistic Robotics (S. Thrun, W. Burgard, D. Fox)](http://www.probabilistic-robotics.org/) và tài liệu [Nav2 AMCL](https://docs.nav2.org/configuration/packages/configuring-amcl.html) — nguyên lý điều chỉnh động số lượng hạt theo sai khác Kullback–Leibler và mô hình *Likelihood Field* (`z_hit`, `z_rand`, `sigma_hit`).
+- **Pose-Graph Localization (`slam_toolbox`):** Mã nguồn & tài liệu [SteveMacenski/slam_toolbox](https://github.com/SteveMacenski/slam_toolbox) — so khớp trực tiếp tia quét (Karto / Ceres) trên đồ thị pose.
 - **Geometric Degeneracy in Lidar Localization:** *On Degeneracy of Optimization-based State Estimation Problems* (J. Zhang, M. Kaess, S. Singh, ICRA 2016) — đánh giá tính quan sát qua trị riêng ma trận thông tin.
 - **Trapezoidal và S-Curve Motion Profiles:** Lý thuyết giới hạn gia tốc (*acceleration*) và độ giật (*jerk*) nhằm hạn chế trượt bánh trên robot vi sai.
 
@@ -56,10 +69,10 @@ Trong phạm vi điều kiện thử nghiệm (`n = 4`, 3 robot), hệ thống �
 - **Nav2 MPPI:** Phù hợp với môi trường phi cấu trúc có vật cản bất ngờ cần né tránh theo quỹ đạo cong; tuy nhiên yêu cầu tài nguyên lớn (`~500–600 MB RAM/robot`), nhạy cảm với vết ma vật cản trên `local_costmap` và có xu hướng cắt góc tại các khúc cua 90° (`CTE` đo ở Day 05 đạt `25.8–26.2 cm`).
 - **Direct Grid Controller (`--direct`):** Chỉ giữ lại tầng Localization trên laptop và thay thế tầng Navigation bằng bộ điều khiển hai pha (**Xoay tại chỗ → Đi thẳng bám tâm cạnh**) kết hợp dừng khẩn cấp bằng LiDAR phía trước. Phương án này giảm đáng kể RAM tiêu thụ (tạo dư địa mở rộng lên 5 robot) và giảm sai số bám làn, với đánh đổi là không tự vẽ đường cong vòng tránh vật cản động mà chỉ dừng chờ cho đến khi đường thoáng.
 
-### Gợi ý tìm hiểu sâu thêm (Module 2)
-- **REP-105 (*Coordinate Frames for Mobile Platforms*):** Chuẩn ROS quy định tính liên tục của hệ tọa độ `odom` và tính toàn cục (có thể hiệu chỉnh rời rạc) của hệ tọa độ `map`.
-- **Nhóm Lie $SE(2)$ trong Robotics:** Biểu diễn phép tịnh tiến và xoay 2D bằng ma trận đồng nhất `3×3`.
-- **Pure Pursuit & Stanley Path Tracking Controllers:** So sánh ưu nhược điểm giữa điều khiển dừng–xoay–đi thẳng và bám quỹ đạo liên tục cho xe vi sai.
+### Gợi ý tìm hiểu sâu thêm & Tài liệu tham khảo (Module 2)
+- **Chuẩn hệ tọa độ Robot di động:** [REP-105 — Coordinate Frames for Mobile Platforms](https://www.ros.org/reps/rep-0105.html) và [ROS 2 Jazzy TF2 Tutorials](https://docs.ros.org/en/jazzy/Tutorials/Intermediate/Tf2/Tf2-Main.html) — quy định tính liên tục của `odom` và tính toàn cục của `map`.
+- **Nhóm Lie $SE(2)$ trong Robotics:** Biểu diễn phép tịnh tiến và xoay 2D bằng ma trận đồng nhất `3×3` để hiểu bản chất phép ghép `map → odom → base_link`.
+- **Path Tracking Controllers:** So sánh điều khiển dừng–xoay–đi thẳng với [Nav2 Regulated Pure Pursuit](https://docs.nav2.org/configuration/packages/configuring-regulated-pp.html) và Stanley Controller cho xe vi sai.
 
 ---
 
@@ -87,10 +100,10 @@ Tổng hợp cặp tác vụ cùng sử dụng trạm lấy hàng `P3 (3,1)` qua
 - **Giải thích cơ chế:** Xe vào `P3` trước cần `2.0 s` dừng thao tác cộng `~3–5 s` di chuyển rời nút (`~5–7 s`). Khi ngưỡng `Deadlock Breaker` đặt ở `2.5 s`, trạng thái **chờ tắc nghẽn hợp lệ (*Blocking / Congestion*)** bị nhận diện nhầm thành bế tắc (*False-Positive Deadlock*), buộc xe đến sau bước tránh sang ô lân cận. Trên đồ thị 1 chiều, mỗi bước lệch tuyến làm xe phải đi trọn một chu trình vòng lớn (tăng thêm khoảng `45–48 s`/lần).
 - **Hướng cải tiến:** Nâng ngưỡng timeout trên đồ thị 1 chiều lên cao hơn tổng thời gian thao tác và rời nút (`> 12–15 s`), hoặc thay thế cơ chế timeout đơn giản bằng kiểm tra chu trình thực trên **đồ thị chờ (*Wait-For Graph — WFG*)**.
 
-### Gợi ý tìm hiểu sâu thêm (Module 3)
-- **Multi-Agent Path Finding (MAPF):** Tổng quan *Multi-Agent Pathfinding: Definitions, Variants, and Benchmarks* (R. Stern et al., SoCS 2019) — phân loại *Vertex Conflict*, *Edge Conflict*, *Swapping Conflict* và *Following Conflict*.
-- **Conflict-Based Search (CBS) & Prioritized Planning:** Hoạch định quỹ đạo trong không gian–thời gian `(x, y, t)`.
-- **4 Điều kiện Coffman & Wait-For Graph (WFG):** Phát hiện bế tắc bằng tìm chu trình có hướng (*Cycle Detection*) và phân biệt rõ *Blocking*, *Deadlock*, *Livelock*.
+### Gợi ý tìm hiểu sâu thêm & Tài liệu tham khảo (Module 3)
+- **Multi-Agent Path Finding (MAPF):** *Multi-Agent Pathfinding: Definitions, Variants, and Benchmarks* (R. Stern et al., SoCS 2019, [arXiv:1906.08291](https://arxiv.org/abs/1906.08291)) — phân loại *Vertex Conflict*, *Edge Conflict*, *Swapping Conflict* và *Following Conflict*.
+- **Conflict-Based Search (CBS):** *Conflict-Based Search for Optimal Multi-Agent Pathfinding* (G. Sharon et al., Artificial Intelligence 2015) — hoạch định quỹ đạo trong không gian–thời gian `(x, y, t)`.
+- **4 Điều kiện Coffman & Wait-For Graph (WFG):** Phát hiện bế tắc bằng thuật toán tìm chu trình có hướng (*Cycle Detection*, DFS) và phân biệt rõ *Blocking*, *Deadlock*, *Livelock*.
 
 ---
 
@@ -116,10 +129,10 @@ Tổng hợp cặp tác vụ cùng sử dụng trạm lấy hàng `P3 (3,1)` qua
    - **Tương tác đa xe:** Chênh lệch nhỏ ở thời điểm tiếp cận giao lộ `P3` làm đảo ngược thứ tự chiếm trạm và dẫn tới phân bố hai đỉnh ở thời gian hoàn thành (`107 s` so với `155 s` / `200 s`).
 3. **Giới hạn của tập dữ liệu hiện tại:** Quy mô mẫu `n = 4` đã cho phép ước lượng độ lệch chuẩn lặp lại của `CTE` và phát hiện quy luật bimodal của `(T3, T6)`, nhưng vẫn chưa bao gồm lượt đối chứng bằng `slam_toolbox localization` và mới thử nghiệm trên 3/5 robot.
 
-### Gợi ý tìm hiểu sâu thêm (Module 4)
+### Gợi ý tìm hiểu sâu thêm & Tài liệu tham khảo (Module 4)
 - **Phân tích sai số thực nghiệm (Systematic vs. Random Error):** Hiệu chỉnh mô hình thời gian di chuyển $t_{\text{model}} = d / v_{\text{eff}} + N_{\text{turn}} \cdot t_{90^\circ} + t_{\text{service}}$ trước khi mô hình hóa phần dư thành biến ngẫu nhiên.
 - **Phân phối phi chuẩn trong hệ thống hàng đợi đa robot:** Tại sao thời gian hoàn thành tác vụ trong kho tự động thường có dạng lệch phải (*right-skewed*) hoặc đa đỉnh (*multimodal*) thay vì phân phối chuẩn Gaussian.
-- **Ảnh hưởng của QoS & Độ trễ DDS/Zenoh lên vòng điều khiển:** Phân tích tác động của trễ cảm biến `~0.65 s` đến biên độ ổn định (*stability margin*) và khoảng cách phanh an toàn khi mở rộng quy mô lên 5 robot.
+- **QoS & Độ trễ truyền thông trong ROS 2:** Tài liệu [ROS 2 Jazzy Quality of Service](https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Quality-of-Service-Settings.html) và [Eclipse Zenoh ROS 2 DDS Plugin](https://github.com/eclipse-zenoh/zenoh-plugin-ros2dds) — tác động của độ trễ cảm biến `~0.65 s` tới biên độ ổn định khi mở rộng lên 5 robot.
 
 ---
 

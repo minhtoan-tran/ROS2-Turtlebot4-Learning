@@ -6,6 +6,18 @@
 
 ---
 
+## Prompt mẫu hỗ trợ tự học & đào sâu kiến thức
+
+```text
+Phân tích tài liệu kỹ thuật Day 03 dưới đây lần lượt theo từng Module (Module 1 đến Module 4) và dừng lại sau mỗi Module để trao đổi:
+1. Giải thích cơ chế nền tảng (đóng gói ament_python/colcon, lập trình ActionClient bất đồng bộ, QoS TRANSIENT_LOCAL, transform_tolerance trong Nav2 Costmap và phân tích sai lệch thời gian di chuyển), chỉ rõ giả định và điều kiện biên.
+2. Tóm lược 2–3 luận điểm kỹ thuật cốt lõi của Module.
+3. Đề xuất các nguồn tài liệu chính thức (ROS 2 Jazzy docs, Nav2 Costmap 2D docs, rclpy API) để đọc mở rộng.
+4. Đặt 1 câu hỏi kiểm tra hiểu bản chất trước khi chuyển sang Module kế tiếp.
+```
+
+---
+
 ## Module 1 — Kiến trúc Đóng gói Phần mềm ROS 2 (`ament_python`, `colcon` & `ament_index`)
 
 ### 1.1. Từ script độc lập sang ROS 2 Package chuẩn

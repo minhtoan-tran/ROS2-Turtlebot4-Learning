@@ -6,6 +6,18 @@
 
 ---
 
+## Prompt mẫu hỗ trợ tự học & đào sâu kiến thức
+
+```text
+Phân tích tài liệu kỹ thuật Day 05 dưới đây lần lượt theo từng Module (Module 1 đến Module 4) và dừng lại sau mỗi Module để trao đổi:
+1. Giải thích cơ chế nền tảng (Particle Filter & AMCL initialization, Nav2 FollowPath/MPPI, phép ghép pose SE(2) 20 Hz, Node Reservation Lock & Swap Conflict Deadlock trên đồ thị 2 chiều), chỉ rõ các giả định, đánh đổi thiết kế và điều kiện biên gắn với số liệu đối chứng trong bài.
+2. Tóm lược 2–3 luận điểm kỹ thuật cốt lõi của Module.
+3. Đề xuất thêm các nguồn tài liệu chính thức (Nav2 MPPI/AMCL docs, ROS 2 TF2) và bài báo khoa học gốc về MAPF / điều phối đa robot để đọc mở rộng.
+4. Đặt 1 câu hỏi kiểm tra hiểu bản chất trước khi chuyển sang Module kế tiếp.
+```
+
+---
+
 ## Module 1: Khắc phục sai số đặt tay ban đầu & Cơ chế hội tụ AMCL (`init_pose.py`)
 
 ### 1.1. Bản chất Particle Filter khi khởi tạo bằng `2D Pose Estimate`
@@ -73,7 +85,7 @@
 
 ---
 
-## Gợi ý tìm hiểu sâu thêm (Day 05)
-- **Model Predictive Path Integral (MPPI) Control:** Cơ chế lấy mẫu quỹ đạo ngẫu nhiên trong `nav2_mppi_controller` và lý do MPPI ưu tiên độ mượt động học hơn là bám chặt góc vuông 90°.
-- **Swap Conflict & Vertex Conflict trong Multi-Agent Path Finding (MAPF):** Các chiến lược xử lý xung đột trên đồ thị vô hướng 2 chiều (Reservation Table, Prioritized Planning, Conflict-Based Search).
-- **2D Lidar Occlusion & Robot Footprint Modeling:** Hạn chế của cảm biến phẳng 2D đối với các cấu trúc robot có khung rỗng theo phương thẳng đứng.
+## Gợi ý tìm hiểu sâu thêm & Tài liệu tham khảo (Day 05)
+- **Model Predictive Path Integral (MPPI) Control:** Tài liệu chính thức [Nav2 MPPI Controller](https://docs.nav2.org/configuration/packages/configuring-mppic.html) — cơ chế lấy mẫu quỹ đạo ngẫu nhiên và lý do MPPI ưu tiên độ mượt động học hơn là bám chặt góc vuông 90°.
+- **AMCL & Particle Filter Initialization:** Tài liệu [Nav2 AMCL Configuration](https://docs.nav2.org/configuration/packages/configuring-amcl.html) và chương 8 sách [Probabilistic Robotics (Thrun et al.)](http://www.probabilistic-robotics.org/).
+- **Swap Conflict & Vertex Conflict trong Multi-Agent Path Finding (MAPF):** Bài tổng quan chuẩn *Multi-Agent Pathfinding: Definitions, Variants, and Benchmarks* ([arXiv:1906.08291](https://arxiv.org/abs/1906.08291)) — các chiến lược xử lý xung đột trên đồ thị vô hướng 2 chiều (Reservation Table, Prioritized Planning, Conflict-Based Search).

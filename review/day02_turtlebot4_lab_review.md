@@ -6,6 +6,18 @@
 
 ---
 
+## Prompt mẫu hỗ trợ tự học & đào sâu kiến thức
+
+```text
+Phân tích tài liệu kỹ thuật Day 02 dưới đây lần lượt theo từng Module (Module 1 đến Module 5) và dừng lại sau mỗi Module để trao đổi:
+1. Giải thích cơ chế nền tảng (phần cứng phân tầng, DDS vs. Zenoh, cây TF2, SLAM Toolbox, AMCL, Nav2 Lifecycle & QoS), chỉ rõ giả định, đánh đổi thiết kế và điều kiện biên gắn với các lỗi thực tế trong bài.
+2. Tóm lược 2–3 luận điểm kỹ thuật cốt lõi của Module.
+3. Đề xuất các nguồn tài liệu chính thức (ROS 2 Jazzy docs, Nav2 docs, REP-105, Eclipse Zenoh docs) hoặc tài liệu học thuật gốc để đọc mở rộng.
+4. Đặt 1 câu hỏi kiểm tra hiểu bản chất (trọng tâm vào cơ chế hoặc tình huống debug biên) trước khi sang Module kế tiếp.
+```
+
+---
+
 ## Module 1 — Kiến trúc Phần cứng Phân tầng & Hạ tầng Truyền thông (DDS vs. Zenoh)
 
 ### 1.1. Phân tầng phần cứng của TurtleBot 4 Standard

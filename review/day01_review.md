@@ -1,5 +1,15 @@
 # Day 01 — Nền tảng ROS 2 Jazzy & Mô phỏng TurtleBot 4 (17–18/12/2026)
 
+## Prompt mẫu hỗ trợ tự học & đào sâu kiến thức
+
+```text
+Phân tích tài liệu kỹ thuật Day 01 dưới đây theo từng mục (từ Mục 1 đến Mục 4) và dừng lại sau mỗi mục để trao đổi:
+1. Giải thích bản chất kiến trúc (Node, DDS, Topic/Service/Action, TF, QoS, sim_time) và lý do kỹ thuật gắn với các lệnh/lỗi thực tế trong tài liệu.
+2. Tóm lược 2–3 luận điểm cốt lõi cần nắm chắc trước khi chuyển sang robot thật.
+3. Gợi ý các trang tài liệu chính thức của ROS 2 Jazzy, Nav2 hoặc TurtleBot 4 tương ứng để đọc mở rộng.
+4. Đặt 1 câu hỏi kiểm tra mức độ hiểu bản chất trước khi sang mục tiếp theo.
+```
+
 ---
 
 ## 1. Bối cảnh, Ý nghĩa & Những gì đã làm thực tế trong Day 01

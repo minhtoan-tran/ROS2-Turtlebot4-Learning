@@ -6,6 +6,18 @@
 
 ---
 
+## Prompt mẫu hỗ trợ tự học & đào sâu kiến thức
+
+```text
+Phân tích tài liệu kỹ thuật Day 04 dưới đây lần lượt theo từng Module (Module 1 đến Module 4) và dừng lại sau mỗi Module để trao đổi:
+1. Giải thích cơ chế nền tảng (cô lập fault domain qua per-robot Zenoh bridge, RTPS/CycloneDDS ParticipantIndex, TF static cache KEEP_LAST(1), đo bất định chuyển động & truyền thông đa robot), chỉ rõ giả định, đánh đổi và điều kiện biên khi mở rộng lên 5 robot.
+2. Tóm lược 2–3 luận điểm kỹ thuật cốt lõi của Module.
+3. Đề xuất các nguồn tài liệu chính thức (CycloneDDS docs, Eclipse Zenoh ROS 2 plugin docs, ROS 2 QoS & TF2 docs) để đọc mở rộng.
+4. Đặt 1 câu hỏi kiểm tra hiểu bản chất trước khi chuyển sang Module kế tiếp.
+```
+
+---
+
 ## Module 1 — Kiến trúc Cầu nối Cô lập (`tb_all.sh`) & Giới hạn Participant của CycloneDDS
 
 ### 1.1. Chuyển từ 1 bridge chung sang kiến trúc Cô lập Lỗi (*Isolated Fault Domain*)
