@@ -23,7 +23,7 @@ Kho lưu trữ tài liệu kỹ thuật, cấu hình, mã nguồn và kết qu�
 7. **Sổ lệnh chạy rạch ròi theo từng kịch bản:**  
    → [`docs/command_playbooks.txt`](docs/command_playbooks.txt), [`docs/drift_reduction_playbook.txt`](docs/drift_reduction_playbook.txt) và tài liệu gốc tại [`docs/references.txt`](docs/references.txt).
 
-> Các file trong `review/day02_*` và `review/day03_*` được cấu trúc thành từng Module kèm prompt tự học theo trình tự *Giảng từ gốc → Đúc kết → Kiểm tra nắm ý → Ôn tập tổng hợp*.
+> Các file trong thư mục `review/` được biên soạn theo cấu trúc từng Module kỹ thuật, gắn với dữ liệu thực nghiệm thực tế và kèm danh mục gợi ý tìm hiểu sâu thêm.
 
 ---
 

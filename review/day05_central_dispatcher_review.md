@@ -1,22 +1,12 @@
 # Day 05 — Điều phối Trung tâm Đa Robot, Bám Quỹ đạo Lưới & Xử lý Deadlock Thực tế (2026-12-26)
 
-> **Bối cảnh & Ý nghĩa trong bức tranh toàn cảnh:**  
-> Ở Day 04, hệ thống đã chứng minh 3 robot có thể chạy song song ổn định trên cùng hạ tầng ROS 2 + Zenoh, nhưng mới dừng ở mức **3 tiến trình độc lập chạy tuyến cố định** (chưa có tầng điều phối chung, chưa bám làn lưới kho, và chưa xử lý xung đột tại giao lộ).  
-> Day 05 đánh dấu bước chuyển sang **kiến trúc Điều phối Trung tâm (*Central Fleet Dispatcher*)** trên sàn mở rộng (`4.7–5.4 m × 13.45 m`, bước lưới `1.20 m = 2 viên gạch 60 cm`): xây dựng bộ tự định vị AMCL (`init_pose.py`), đối chứng thực nghiệm trực tiếp giữa **Nav2 `FollowPath` (MPPI)** và **Direct Grid Controller (`Rotate-in-Place → Straight-Line + LiDAR Safety Stop`)**, đồng thời kiểm chứng thực tế cơ chế **khóa nút (`Node Reservation Lock`)** và **phá bế tắc (`Step-Aside Deadlock Breaker`)** trên 3 robot TurtleBot 4 thật.
+> **Bối cảnh & Mục tiêu thực nghiệm:**  
+> Ở Day 04, hệ thống đã kiểm chứng 3 robot vận hành song song trên cùng hạ tầng ROS 2 + Zenoh dưới dạng 3 tiến trình độc lập chạy tuyến cố định.  
+> Day 05 chuyển sang **kiến trúc Điều phối Trung tâm (*Central Fleet Dispatcher*)** trên lưới **2 chiều (đồ thị vô hướng `3×4`, bước lưới `1.20 m = 2 viên gạch 60 cm`)** nhằm: (1) tự động hóa khởi tạo AMCL (`init_pose.py`), (2) đối chứng thực nghiệm giữa **Nav2 `FollowPath` (MPPI)** và **Direct Grid Controller (`Rotate-in-Place → Straight-Line`)**, và (3) kiểm chứng cơ chế **khóa nút (`Node Reservation Lock`)** cùng **xử lý bế tắc (`Step-Aside Deadlock Breaker`)** trên 3 robot TurtleBot 4 thật.
 
 ---
 
-## Prompt hướng dẫn tự học trên Gemini Web
-
-> Hãy đóng vai giảng viên Robotics & Hệ thống Đa Robot. Dựa trên tài liệu kỹ thuật Day 05 dưới đây, hãy giảng dạy lần lượt **từng Module (từ Module 1 đến Module 4)**. Với mỗi Module:
-> 1. Giải thích sâu bản chất toán học/kỹ thuật và trả lời rõ *"tại sao"* gắn liền với dữ liệu thực nghiệm trong bài.
-> 2. Đúc kết 3 ý cốt lõi ngắn gọn dễ nhớ.
-> 3. Đặt 1–2 câu hỏi nhẹ kiểm tra hiểu bản chất rồi chờ mình trả lời trước khi sang Module kế tiếp.
-> 4. Sau khi xong cả 4 Module mới tổng hợp bức tranh toàn cảnh nối với các kiến thức Day 02–04.
-
----
-
-## Module 1: Khắc phục sai số đặt tay ban đầu & Cơ chế tự hội tụ AMCL (`init_pose.py`)
+## Module 1: Khắc phục sai số đặt tay ban đầu & Cơ chế hội tụ AMCL (`init_pose.py`)
 
 ### 1.1. Bản chất Particle Filter khi khởi tạo bằng `2D Pose Estimate`
 - Bản chất AMCL (Adaptive Monte Carlo Localization) sử dụng bộ lọc hạt (*Particle Filter*). Tin nhắn gửi lên `/<ns>/initialpose` chỉ rải một đám mây hạt phân bố chuẩn $\mathcal{N}(\mu, \Sigma)$ quanh vị trí ước lượng ban đầu.
@@ -78,5 +68,12 @@
 - **Đánh đổi cần cải thiện ở giai đoạn thuật toán nâng cao:** Phá deadlock phản ứng thụ động (*step-aside*) đảm bảo an toàn (`6/6 OK`) nhưng làm robot phải lùi đi lùi lại, kéo `Makespan` từ `76.9 s` lên `159.9 s`. Đây chính là động lực trực tiếp để triển khai **hoạch định không gian–thời gian có dự đoán bất định (*Prediction – Planning – Coordination*)** ở giai đoạn tiếp theo.
 
 ### 4.3. Vấn đề tích lũy trôi `odom` trên sàn gạch bóng
-- Khi robot thực hiện nhiều cú xoay 90° (`> 15` lần trong lượt 2) trên sàn gạch bóng giữa không gian trống ít vật cản gần, AMCL tích lũy nhẹ sai số vị trí thật.
-- **Giải pháp công nghiệp vs. giải pháp tại lab:** Hệ thống kho thương mại dùng **QR/AprilTag dán tâm từng ô lưới dưới sàn** để reset sai số về `< 2 mm` ở mỗi nút; tại lab có thể giảm trôi rõ rệt bằng cách đặt **2–3 khối Chute vật lý cố định** quét vào map SLAM (tạo mốc LiDAR gần cự ly `1–2 m`) hoặc dùng camera OAK-D đọc AprilTag định kỳ.
+- Khi robot thực hiện nhiều cú xoay 90° (`> 15` lần trong lượt 2) trên sàn gạch bóng giữa không gian trống ít vật cản gần, AMCL có xu hướng tích lũy sai số vị trí thực.
+- **Hướng tiếp cận cho giai đoạn tiếp theo:** Bổ sung mốc vật lý cố định (các khối Chute) quét vào bản đồ SLAM để tăng đặc trưng LiDAR ở cự ly gần (`1–2 m`), kết hợp tinh chỉnh tham số AMCL và giới hạn gia tốc (*velocity ramping*).
+
+---
+
+## Gợi ý tìm hiểu sâu thêm (Day 05)
+- **Model Predictive Path Integral (MPPI) Control:** Cơ chế lấy mẫu quỹ đạo ngẫu nhiên trong `nav2_mppi_controller` và lý do MPPI ưu tiên độ mượt động học hơn là bám chặt góc vuông 90°.
+- **Swap Conflict & Vertex Conflict trong Multi-Agent Path Finding (MAPF):** Các chiến lược xử lý xung đột trên đồ thị vô hướng 2 chiều (Reservation Table, Prioritized Planning, Conflict-Based Search).
+- **2D Lidar Occlusion & Robot Footprint Modeling:** Hạn chế của cảm biến phẳng 2D đối với các cấu trúc robot có khung rỗng theo phương thẳng đứng.

@@ -6,20 +6,6 @@
 
 ---
 
-## Prompt mở đầu khi tự học trên Gemini Gem / Notebook
-
-```text
-Hãy giảng dạy toàn bộ nội dung trong file day03_task_package_review.md theo đúng trình tự từng Module (từ Module 1 đến Module 4) với văn phong học thuật rõ ràng, chuẩn xác, không lan man.
-Ở mỗi Module, thực hiện đúng 3 bước rồi dừng lại chờ tôi phản hồi:
-1. Giảng kỹ từ bản chất kỹ thuật (nguyên lý gốc, cơ chế bên trong, liên kết với kiến thức Day 02 và ý nghĩa thực tiễn khi lập trình/vận hành robot thật).
-2. Đúc kết 2–3 điểm cốt lõi nhất cần nắm chắc.
-3. Đặt 1 câu hỏi ngắn kiểm tra mức độ hiểu bản chất của Module đó.
-Chỉ chuyển sang Phần Ôn tập tổng hợp sau khi đã hoàn thành cả 4 Module.
-Bắt đầu với Module 1.
-```
-
----
-
 ## Module 1 — Kiến trúc Đóng gói Phần mềm ROS 2 (`ament_python`, `colcon` & `ament_index`)
 
 ### 1.1. Từ script độc lập sang ROS 2 Package chuẩn
@@ -54,7 +40,7 @@ Chạy các file Python rời (`python3 send_nav_goal.py`) chỉ phù hợp cho 
 ### 2.3. Biểu diễn hướng bằng Quaternion 2D và đo thời gian đơn điệu
 - **Chuyển đổi góc hướng (`yaw` → Quaternion):** ROS 2 sử dụng Quaternion đơn vị $(q_x, q_y, q_z, q_w)$ trong `geometry_msgs/msg/Pose` để tránh suy biến khóa khớp trục (*gimbal lock*) và nội suy góc mượt trong không gian 3D. Đối với robot mặt phẳng quay quanh trục thẳng đứng $Z$ một góc $\theta$ (rad):
   $$q_x = 0,\quad q_y = 0,\quad q_z = \sin\!\left(\frac{\theta}{2}\right),\quad q_w = \cos\!\left(\frac{\theta}{2}\right)$$
-- **Đo thời gian thực thi bằng `time.monotonic()`:** Không dùng `time.time()` (đồng hồ hệ thống có thể nhảy bước khi NTP đồng bộ lại giờ) để đo khoảng thời gian tác vụ; `time.monotonic()` đảm bảo tăng đơn điệu tuyệt đối nên `t_actual = time.monotonic() - t0` không bao giờ bị nhiễu bởi đồng bộ đồng hồ.
+- **Đo thời gian thực thi bằng `time.monotonic()`:** Không dùng `time.time()` (đồng hồ hệ thống có thể thay đổi bước khi NTP đồng bộ lại giờ) để đo khoảng thời gian tác vụ; `time.monotonic()` đảm bảo tăng đơn điệu nên `t_actual = time.monotonic() - t0` không bị ảnh hưởng bởi điều chỉnh đồng hồ hệ thống.
 
 ### 2.4. Vòng đời `ActionClient` và giới hạn của cơ chế `spin` chặn (Blocking Spin)
 1. **Chu trình chuẩn gọi `/<ns>/navigate_to_pose`:** `wait_for_server()` → `send_goal_async(goal, feedback_callback)` → kiểm tra `goal_handle.accepted` → `goal_handle.get_result_async()` → kiểm tra mã trạng thái `GoalStatus` (`SUCCEEDED = 4`, `CANCELED = 5`, `ABORTED = 6`).
@@ -95,7 +81,7 @@ $$T_{\text{actual}} = T_{\text{rotate}} + T_{\text{accel/decel}} + \frac{L_{\tex
 ### 4.1. Lỗi `Transform data too old when converting from map to odom` (nguyên nhân `ABORT` ở chặng `B`)
 - **Bằng chứng log:** Khi robot giảm tốc sát đích `B`, `controller_server` ném lỗi `Transform data too old when converting from map to odom` và `Failed to transform end pose to global frame` với độ lệch chỉ **`0.47 giây`** (`Data time: 7585.721s`, `Transform time: 7585.252s`), dù đã tăng `FollowPath.transform_tolerance` lên `1.5 s`.
 - **Cơ chế C++ bên trong Nav2:** Trước khi tính vận tốc, `nav2_controller::ControllerServer` gọi hàm biến đổi điểm cuối đường đi từ khung `map` sang khung `odom` của `local_costmap` và lấy ngưỡng dung sai thời gian từ **`costmap_ros_->getTransformTolerance()`** (thuộc `local_costmap`, không phải plugin `FollowPath`). Vì `nav2.yaml` mặc định không khai báo trường này, lớp `Costmap2DROS` áp dụng giá trị mặc định cứng **`0.3 giây`**. Trên mạng Wi-Fi + Zenoh có jitter `0.45–0.75 giây`, ngưỡng `0.3 s` liên tục bị vượt qua dẫn tới `ABORT` đột ngột.
-- **Khắc phục triệt để:** Khai báo tường minh `transform_tolerance: 2.0` cho cả `local_costmap` và `global_costmap` trong `config/nav2_robot3.yaml` → robot hoàn thành trọn chuỗi `A → B → C` ổn định.
+- **Biện pháp khắc phục:** Khai báo tường minh `transform_tolerance: 2.0` cho cả `local_costmap` và `global_costmap` trong `config/nav2_robot3.yaml`; sau cấu hình này, robot hoàn thành ổn định chuỗi `A → B → C`.
 
 ### 4.2. Liên hệ giữa trạng thái phần cứng, cảm biến và ổn định hệ thống
 1. **Chế độ tiết kiệm điện LiDAR trên dock:** Khi `is_docked: true`, TurtleBot 4 tự dừng motor LiDAR (`/scan` = 0 Hz). Vì AMCL chỉ cập nhật và phát `map → odom` khi nhận được dữ liệu quét LiDAR, việc kéo `2D Pose Estimate` khi robot chưa rời dock (hoặc chưa bật motor bằng `/robot3/start_motor`) sẽ không thể định vị.
@@ -109,4 +95,4 @@ $$T_{\text{actual}} = T_{\text{rotate}} + T_{\text{accel/decel}} + \frac{L_{\tex
 1. Giải thích mối quan hệ giữa `package.xml`, `setup.py`, `ament_index` và cơ chế `--symlink-install` trong vòng đời phát triển một package `ament_python`.
 2. Phân tích tại sao việc dùng `create_subscription(..., 10)` mặc định cho `/robot3/amcl_pose` lại gây sai số đo khoảng cách ở chặng đầu tiên, và giải thích vai trò của `time.monotonic()` cùng Quaternion 2D trong `task_runner.py`.
 3. Dựa trên công thức phân rã $T_{\text{actual}}$ và số liệu thực nghiệm `A → B → C` (`+31%`, `+40%`, `+57%`), phân tích những yếu tố nào cần đưa vào hàm ước lượng chi phí thời gian cho hệ thống điều phối nhiều TurtleBot 4.
-4. Tại sao lỗi `Transform data too old when converting from map to odom` vẫn xảy ra ở độ lệch `0.47 s` sau khi đã tăng `FollowPath.transform_tolerance`, và tại sao việc đặt `transform_tolerance: 2.0` trong `local_costmap` lại giải quyết triệt để?
+4. Tại sao lỗi `Transform data too old when converting from map to odom` vẫn xảy ra ở độ lệch `0.47 s` sau khi đã tăng `FollowPath.transform_tolerance`, và tại sao việc đặt `transform_tolerance: 2.0` trong `local_costmap` lại khắc phục được lỗi này?

@@ -6,20 +6,6 @@
 
 ---
 
-## Prompt mở đầu khi tự học trên Gemini Gem / Notebook
-
-```text
-Hãy giảng dạy toàn bộ nội dung trong file day02_turtlebot4_lab_review.md theo đúng trình tự từng Module (từ Module 1 đến Module 5) với văn phong học thuật rõ ràng, chuẩn xác, không lan man.
-Ở mỗi Module, thực hiện đúng 3 bước rồi dừng lại chờ tôi phản hồi:
-1. Giảng kỹ từ bản chất kỹ thuật (khái niệm gốc, cơ chế bên trong, mối liên kết với các Module trước và giá trị thực tiễn khi vận hành/debug trên robot thật).
-2. Đúc kết 2–3 điểm cốt lõi nhất cần nắm chắc.
-3. Đặt 1 câu hỏi ngắn kiểm tra mức độ hiểu bản chất của Module đó.
-Chỉ chuyển sang Phần Ôn tập tổng hợp sau khi đã hoàn thành cả 5 Module.
-Bắt đầu với Module 1.
-```
-
----
-
 ## Module 1 — Kiến trúc Phần cứng Phân tầng & Hạ tầng Truyền thông (DDS vs. Zenoh)
 
 ### 1.1. Phân tầng phần cứng của TurtleBot 4 Standard

@@ -1,8 +1,4 @@
-# Day 01 Review — Nền tảng ROS 2 Jazzy & TurtleBot 4 (17–18/12/2026)
-
-> **Hướng dẫn dùng với Gemini Web:**  
-> Hãy tải file này lên một đoạn chat Gemini Web và gửi kèm câu sau:  
-> *"Đọc file ôn tập Day 01 này. Hãy đóng vai mentor Robotics (khách quan, không nịnh, hỏi xoáy vào bản chất). Đừng giải thích lại cả bài — hãy hỏi mình lần lượt từng câu trong Mục 5 (mỗi lượt 1 câu), nhận xét thẳng câu trả lời của mình rồi mới sang câu tiếp theo."*
+# Day 01 — Nền tảng ROS 2 Jazzy & Mô phỏng TurtleBot 4 (17–18/12/2026)
 
 ---
 
@@ -20,9 +16,9 @@
 
 ---
 
-## 2. Tư duy cốt lõi: "ROS 2 vận hành qua các Node liên kết với nhau"
+## 2. Kiến trúc phân tán: ROS 2 vận hành qua các Node liên kết
 
-Đúng như anh ở lab nói, **ROS 2 không phải là một chương trình khổng lồ duy nhất**, mà là một **mạng lưới các tiến trình độc lập gọi là Node** nói chuyện với nhau qua hạ tầng mạng **DDS**. Mỗi Node chỉ làm 1 việc rõ ràng (ví dụ: 1 node đọc LiDAR, 1 node điều khiển bánh xe, 1 node chạy SLAM, 1 node hiển thị RViz2).
+**ROS 2 không tổ chức thành một tiến trình nguyên khối duy nhất**, mà là một **mạng lưới các tiến trình độc lập gọi là Node** giao tiếp với nhau thông qua middleware **DDS**. Mỗi Node đảm nhiệm một chức năng tách biệt (ví dụ: đọc LiDAR, điều khiển bánh xe, thực hiện SLAM, hiển thị RViz2).
 
 ### 3 cơ chế giao tiếp giữa các Node (nhìn ngay từ những gì bạn vừa chạy hôm nay)
 
@@ -70,7 +66,7 @@ ros2  <đối_tượng>  <hành_động>  [tham_số]
 
 ---
 
-## 5. Bộ câu hỏi kiểm tra bản chất (dùng để ôn tập với Gemini Web)
+## 5. Câu hỏi ôn tập & Gợi ý tìm hiểu sâu thêm
 
 1. **Kiến trúc Node:** Khi bạn lái TurtleBot 4 bằng bàn phím và thấy tia LiDAR dịch chuyển trong RViz2, hãy kể tên (hoặc mô tả vai trò) ít nhất 3 Node đang tham gia và chúng nối với nhau qua những Topic nào?
 2. **Topic vs. Service vs. Action:** Vì sao điều khiển vận tốc dùng **Topic** (`/cmd_vel`), lưu bản đồ dùng **Service** (`/slam_toolbox/save_map`), còn vào/ra dock sạc lại dùng **Action** (`/dock`, `/undock`)? Nếu đổi ngược lại (ví dụ dùng Service để lái tay) thì chuyện gì xảy ra?

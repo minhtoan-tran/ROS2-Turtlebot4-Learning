@@ -6,20 +6,6 @@
 
 ---
 
-## Prompt mở đầu khi tự học trên Gemini Gem / Notebook
-
-```text
-Hãy giảng dạy toàn bộ nội dung trong file day04_multirobot_lab_review.md theo đúng trình tự từng Module (từ Module 1 đến Module 4) với văn phong học thuật rõ ràng, chuẩn xác, không lan man.
-Ở mỗi Module, thực hiện đúng 3 bước rồi dừng lại chờ tôi phản hồi:
-1. Giảng kỹ từ bản chất kỹ thuật (nguyên lý gốc, cơ chế bên trong, liên kết với kiến thức Day 02–03 và ý nghĩa thực tiễn khi mở rộng lên 5 robot).
-2. Đúc kết 2–3 điểm cốt lõi nhất cần nắm chắc.
-3. Đặt 1 câu hỏi ngắn kiểm tra mức độ hiểu bản chất của Module đó.
-Chỉ chuyển sang Phần Ôn tập tổng hợp sau khi đã hoàn thành cả 4 Module.
-Bắt đầu với Module 1.
-```
-
----
-
 ## Module 1 — Kiến trúc Cầu nối Cô lập (`tb_all.sh`) & Giới hạn Participant của CycloneDDS
 
 ### 1.1. Chuyển từ 1 bridge chung sang kiến trúc Cô lập Lỗi (*Isolated Fault Domain*)
@@ -49,7 +35,7 @@ Node `sequential_task_runner` được mở rộng để ghi tự động 16 tr�
 - **Hạn chế của phép đo một chiều (`time.time() - scan.header.stamp`):** So sánh đồng hồ **Laptop** với đồng hồ **Raspberry Pi**. Nếu 2 đồng hồ lệch nhau một hằng số $\delta_{\text{clk}}$ (thực nghiệm hôm nay ghi nhận $\delta_{\text{clk}} \approx -5\text{ ms}$, tức đồng hồ RPi nhanh hơn Laptop ~5 ms), giá trị trung bình sẽ bị dịch hằng số (thậm chí âm).
 - **Cách sử dụng đúng về mặt khoa học:**
   - Dùng `scan_latency_max_ms` để phát hiện **đột biến trễ (*network spikes* / jitter)** trong suốt quá trình robot di chuyển.
-  - Dùng **Ping RTT** (`ping -c 30 <ROBOT_IP>`) để đo độ trễ mạng tuyệt đối không phụ thuộc đồng bộ đồng hồ: kết quả đo thực tế trên Wi-Fi lab cho **`0% packet loss`, `RTT min/avg/max/mdev = 9.1 / 51.4 / 293.5 / 61.6 ms`**.
+  - Dùng **Ping RTT** (`ping -c 30 <ROBOT_IP>`) để đo độ trễ mạng hai chiều không phụ thuộc đồng bộ đồng hồ: kết quả đo thực tế trên Wi-Fi lab cho **`0% packet loss`, `RTT min/avg/max/mdev = 9.1 / 51.4 / 293.5 / 61.6 ms`**.
 
 ---
 
