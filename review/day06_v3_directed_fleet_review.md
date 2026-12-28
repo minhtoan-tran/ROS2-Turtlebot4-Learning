@@ -1,107 +1,121 @@
-# Day 06 — Hệ thống Điều phối V3: Lưới 1 Chiều 4×4, Chống Trôi Định Vị & Thực Nghiệm Lặp Lại (`n = 4`)
+# Day 06 — Nền tảng Chống Trôi Định Vị, Lưới Có Hướng 1 Chiều & Cơ chế Deadlock Đa Robot (V3)
 
 > **Prompt hướng dẫn tự học (dán cùng file này lên Gemini Web):**  
-> *"Hãy đóng vai giảng viên Robotics & ROS 2 hướng dẫn tôi ôn tập sâu tài liệu dưới đây theo đúng 4 Module. Với từng Module: (1) Giảng rõ từ gốc cơ chế và 'tại sao phải thiết kế như vậy' gắn với số liệu/lỗi thực tế trong file; (2) Đúc kết 3 ý cốt lõi; (3) Đặt 1–2 câu hỏi ngắn kiểm tra hiểu trước khi sang Module kế tiếp. Sau khi xong cả 4 Module mới tổng hợp toàn cục."*
+> *"Hãy đóng vai giảng viên Robotics & ROS 2 hướng dẫn tôi ôn tập sâu tài liệu dưới đây theo đúng 4 Module. Với từng Module: (1) Giảng rõ từ gốc bản chất toán học/hệ thống và 'tại sao phải thiết kế như vậy' gắn với số liệu/lỗi thực tế trong file; (2) Đúc kết 3 ý cốt lõi; (3) Đặt 1–2 câu hỏi ngắn kiểm tra hiểu bản chất trước khi sang Module kế tiếp. Sau khi xong cả 4 Module mới tổng hợp toàn cục và gợi ý hướng đào sâu."*
 
 ---
 
 ## Bức tranh tổng thể buổi thực nghiệm (2026-12-28)
 
-Mục tiêu của Day 06 là giải quyết triệt để **2 vấn đề gốc rễ còn tồn đọng từ Day 05**:
-1. **Độ trôi odometry & AMCL** khi 3 robot chạy trên sàn gạch bóng rộng trống (ít điểm tựa LiDAR gần, dẫn đến lệch vị trí/hướng khi quay về `HOME`).
-2. **Xung đột đối đầu 2 chiều** trên lưới `3×4` (buộc phải né Step-Aside nhiều lần) và hoàn thiện quy trình kho chia chọn **Single-Load** chuẩn (`Parking → Pickup [2s + 1 bíp] → Chute [2s + 2 bíp]`).
-
-Kết quả kiểm chứng trên 3 robot thật (`/robot1`, `/robot2`, `/robot3`) với **`n = 4` lượt chạy liên tiếp không chỉnh lại xe giữa các lượt**:
-- **Tỷ lệ hoàn thành:** **`24 / 24` tác vụ `OK` (100%)**, tổng quãng đường **`258.80 m`**, **`0` va chạm**, **`0` lần vi phạm chiều đi**.
-- **Độ chính xác bám làn (`CTE`):** **`2.13 ± 0.11 cm`** (min `0.80 cm`, max `4.20 cm`) — giảm **6.5×** so với Nav2 MPPI (`13.90 cm`) và giảm **2.8×** so với Direct v1 chưa tối ưu (`5.92 cm`), đồng thời **không tích lũy trôi** qua 4 lượt liên tục (`2.18 → 2.22 → 1.97 → 2.15 cm`).
+Day 06 đánh dấu bước chuyển từ **chạy thử nghiệm được** (Day 05) sang **hệ thống có độ lặp lại cao và phân tích được bản chất sai số** trên 3 TurtleBot 4 thật (`/robot1`, `/robot2`, `/robot3`):
+- **Quy mô kiểm chứng:** `n = 4` lượt chạy liên tiếp (**`24 / 24` tác vụ `OK`**, tổng quãng đường **`258.80 m`**, **không chỉnh lại xe giữa các lượt**).
+- **Kết quả cốt lõi:** Sai số bám tâm làn **`CTE = 2.13 ± 0.11 cm`** (min `0.80 cm`, max `4.20 cm`), giảm **6.5×** so với Nav2 MPPI (`13.90 cm`) và **2.8×** so với Direct v1 (`5.92 cm`), **không có hiện tượng tích lũy trôi** qua 4 vòng (`2.18 → 2.22 → 1.97 → 2.15 cm`).
+- **Giá trị kỹ thuật sâu nhất:** Dữ liệu lặp lại `n = 4` giúp bóc tách thành công **2 hiện tượng hệ thống quan trọng**: độ trễ khởi động `11.5–18.1 s` của `/robot2` (do khóa Node-to-Node trên cột lẻ) và phân bố 2 đỉnh (Bimodal) của cặp `(T3, T6)` (do *False-Positive Deadlock Breaker* trên lưới 1 chiều).
 
 ---
 
-## Module 1: Bộ 4 giải pháp chống trôi định vị (100% phía Laptop, không sửa RPi)
+## Module 1: Định vị xác suất (AMCL vs. Scan-Matching), Tính quan sát hình học & Chống trượt bánh
 
-### 1.1. Tại sao bản Day 05 vẫn trôi khi về `HOME`?
-- **Sàn gạch bóng + gia tốc tức thời:** Phát lệnh `/cmd_vel` nhảy bậc (`0 → 0.22 m/s` hoặc `0 → 0.60 rad/s`) làm bánh xe trượt vi mô (*micro-slip*), làm sai lệch tích phân encoder `/odom`.
-- **Hành lang trống đối xứng:** Sàn thực nghiệm rộng `~4.9 m` chỉ có 2 tường dài hai bên → LiDAR thiếu đặc trưng dọc trục (*corridor degeneracy*), khiến AMCL mặc định (chỉ lấy `60` tia, cập nhật thưa `0.25 m / 0.20 rad`) khó kéo lại sai số dọc.
+### 1.1. Bản chất tại sao robot bị trôi trên sàn gạch bóng rộng trống?
+Có **2 nguồn gốc vật lý – toán học** tách biệt:
+1. **Nhiễu mô hình chuyển động (*Odometry Motion Noise / Wheel Micro-Slip*):**
+   - Bộ điều khiển nhảy bậc vận tốc (`0 → 0.22 m/s` hoặc xoay gấp `0.60 rad/s`) tạo mô-men xoắn đột ngột trên sàn gạch bóng → bánh xe bị trượt vi mô. Encoder vẫn đếm đủ xung nhưng thân xe thực tế quay/tiến ít hơn → tích phân `/odom` sai lệch tích lũy theo từng khúc cua.
+   - **Bản chất giải pháp — Hồ sơ vận tốc hình thang (*Trapezoidal Velocity Profile*):** Giới hạn gia tốc tuyến tính (`max_accel_v = 0.25 m/s²`), gia tốc góc (`max_accel_w = 0.60 rad/s²`) và hạ vận tốc xoay đỉnh (`max_w = 0.35 rad/s`) trong [`scripts/central_dispatcher.py`](../scripts/central_dispatcher.py) giữ lực tiếp tuyến bánh xe nằm dưới ngưỡng ma sát nghỉ của sàn gạch.
+2. **Suy biến hình học hành lang (*Geometric Degeneracy / Poor Observability*):**
+   - Khi sàn chỉ có 2 bức tường song song dài hai bên, các tia LiDAR 2D chỉ ràng buộc được sai số theo phương **ngang tường**, còn theo phương **dọc tường** hàm khả năng (*likelihood field*) bị phẳng → bộ lọc hạt AMCL không thể phân biệt xe đang tiến sớm hay trễ `20–30 cm`.
+   - **Bản chất giải pháp — Mốc bất đối xứng + Tăng mật độ đo:**
+     - Đặt **2 thùng carton so le** cao `≥ 25 cm` (cắt đúng mặt phẳng quét RPLIDAR `z = 19.3 cm`) tạo ra 4 cạnh vuông góc ở cự ly gần `1–2 m`, phục hồi tính quan sát được (*Observability*) theo cả 2 trục `X, Y` và phá đối xứng 180°.
+     - Tinh chỉnh AMCL trong [`config/amcl_kltn.yaml`](../config/amcl_kltn.yaml): tăng `max_beams: 60 → 180` (tăng mật độ thông tin đo), siết `update_min_d: 0.25 → 0.10 m` và `update_min_a: 0.20 → 0.08 rad` (buộc bộ lọc cập nhật trọng số hạt dày hơn trước khi trôi kịp tích lũy), tăng `max_particles: 2500`.
+     - **Bằng chứng thực nghiệm:** Ở bước `init_pose.py --auto-spin`, cả 3 robot tự hội tụ **`[CONVERGED]` chỉ trong `5.3–8.0 s`** (`std_xy ≈ 0.09–0.11 m`, `std_yaw ≈ 5.5–6.1°`) — nhanh gấp đôi Day 05.
 
-### 1.2. Cách khắc phục đồng bộ (4 lớp)
-1. **Đặt 2 thùng carton so le làm cụm đảo Chute thật (`maps/kltn_arena_boxes.{pgm,yaml}`):**
-   - Chiều cao `≥ 25 cm` nằm đúng mặt phẳng quét LiDAR (`z = 19.3 cm`).
-   - Vai trò kép: vừa tạo hình học thực của kho chia chọn, vừa phá vỡ tính đối xứng 180° và cung cấp 4 góc vuông cố định ở cự ly gần `1–2 m` cho LiDAR bám chặt.
-2. **Tinh chỉnh AMCL ([`config/amcl_kltn.yaml`](../config/amcl_kltn.yaml)):**
-   - Tăng `max_beams: 180` (gấp 3× mặc định), siết ngưỡng cập nhật `update_min_d: 0.10 m`, `update_min_a: 0.08 rad`, `max_particles: 2500`, `transform_tolerance: 1.5 s`.
-   - **Hiệu quả đo thực tế ở bước `init_pose.py --auto-spin`:** cả 3 xe tự hội tụ **`[CONVERGED]` chỉ trong `5.3–8.0 s`** với `std_xy ≈ 0.09–0.11 m` và `std_yaw ≈ 5.5–6.1°` (nhanh gấp đôi Day 05).
-3. **Tăng/giảm tốc hình thang (*Trapezoidal Velocity Ramp*) trong [`scripts/central_dispatcher.py`](../scripts/central_dispatcher.py):**
-   - Giới hạn gia tốc tuyến tính `max_accel_v = 0.25 m/s²`, gia tốc góc `max_accel_w = 0.60 rad/s²`, tốc độ xoay tối đa `max_w = 0.35 rad/s` (có cờ `--no-ramp` để đối chứng A/B).
-4. **Chuẩn bị sẵn chế độ đối chứng `slam_toolbox` Localization:**
-   - Cấu hình [`config/slam_localization_kltn.yaml`](../config/slam_localization_kltn.yaml) và wrapper [`scripts/slam_localize.launch.py`](../scripts/slam_localize.launch.py) để so khớp trực tiếp ~550 tia lên `.posegraph` trong các buổi đối chứng A/B tiếp theo.
+### 1.2. So sánh bản chất: AMCL (Particle Filter) vs. `slam_toolbox` Localization (Scan-Matching)
+- **AMCL:** Biểu diễn niềm tin vị trí bằng đám mây hạt (*Monte Carlo Localization* + *KLD-Sampling*), mạnh ở khả năng tự tìm lại vị trí khi đặt lệch lớn (`--auto-spin`), nhẹ CPU, nhưng độ chính xác bị giới hạn bởi số tia mẫu (`max_beams`) và độ phân giải bản đồ lưới (`0.05 m`).
+- **`slam_toolbox` chế độ `localization` ([`scripts/slam_localize.launch.py`](../scripts/slam_localize.launch.py)):** So khớp trực tiếp toàn bộ ~550 tia LiDAR với đồ thị pose (`.posegraph`) bằng tối ưu hóa phi tuyến (Karto / Ceres) — độ mịn cao hơn khi đã biết pose ban đầu chính xác, được chuẩn bị sẵn để chạy đối chứng A/B.
 
-### 1.3. Xử lý bản đồ nghiêng mà không cần reset odometry phần cứng
-- Khi quét `kltn_arena_boxes`, dịch vụ `/robot3/reset_pose` không được `create3_repub` chuyển tiếp → bản đồ SLAM nghiêng `+17.72°` (`yaw_forward = +1.8801 rad = +107.7°`).
-- **Giải pháp phần mềm:** Xoay toàn bộ lưới `4×4` trong [`config/grid_kltn_boxes_4x4.yaml`](../config/grid_kltn_boxes_4x4.yaml) khớp góc tường `0.00°` song song tuyệt đối với mạch gạch `60×60 cm`, bao trọn 2 thùng carton ở giữa các ô với khoảng hở tối thiểu **`min_edge_clearance = 0.44 m`** trên cả 16 nút và 24 cạnh.
-
----
-
-## Module 2: Mạng lưới 1 chiều `4×4` & Chu trình Single-Load
-
-### 2.1. Quy tắc chiều đi (Directed Grid `--directed`)
-Trong [`scripts/central_dispatcher.py`](../scripts/central_dispatcher.py):
-- **Cột chẵn (`0, 2`):** đi lên (`+r`) | **Cột lẻ (`1, 3`):** đi xuống (`-r`).
-- **Hàng chẵn (`0, 2`):** đi sang trái (`-c`) | **Hàng lẻ (`1, 3`):** đi sang phải (`+c`).
-- Đồ thị `4×4` có tính **liên thông mạnh (*strongly connected*)**: từ bất kỳ ô nào đều có đường hợp lệ tới mọi ô khác mà không bao giờ đi ngược chiều (`56/56` cạnh kiểm chứng, `0` vi phạm).
-- **Bố trí trạm:**
-  - Ô đỗ `R1=(0,0)`, `R2=(1,0)`, `R3=(2,0)` — **chừa trống góc `(3,0)`** làm làn thoát chung cho cột 3.
-  - Trạm cấp hàng `P1=(0,1)`, `P2=(2,1)`, `P3=(3,1)`.
-  - Ô xả hàng (Chute) `C1=(1,2)`, `C2=(2,2)`, `C3=(3,2)`, `D1=(0,3)`, `D2=(1,3)`, `D3=(3,3)`.
-
-### 2.2. Chu trình Single-Load & Tín hiệu âm thanh Create 3
-- 6 tác vụ chuẩn 100% `Pickup → Dropoff`: `T1:P1→D1`, `T2:P2→C2`, `T3:P3→D3`, `T4:P1→C1`, `T5:P2→D2`, `T6:P3→C3`.
-- Chỉ dừng thao tác `--service-time 2.0` giây tại đúng điểm nhận/trả hàng của tác vụ hiện tại (các trạm đi ngang qua sẽ chạy thẳng).
-- Phát âm thanh trực tiếp qua `/<ns>/cmd_audio` (`irobot_create_msgs/msg/AudioNoteVector`): **1 tiếng bíp cao (`880 Hz`)** khi lấy hàng, **2 tiếng bíp (`660 → 990 Hz`)** khi trả hàng.
+### Gợi ý tìm hiểu sâu thêm (Module 1)
+- **Monte Carlo Localization (MCL) & KLD-Sampling:** Chương 8 sách *Probabilistic Robotics* (Sebastian Thrun) — hiểu cách AMCL tự co giãn số hạt theo độ bất định (KL-Divergence).
+- **Likelihood Field Sensor Model (`z_hit`, `z_rand`, `sigma_hit`):** Hiểu ý nghĩa xác suất của từng tham số trong `amcl_kltn.yaml` thay vì chỉnh mù.
+- **SLAM Degeneracy (Zhang & Singh, ICRA 2016):** Phân tích trị riêng của ma trận thông tin (*Information Matrix*) để hiểu tại sao hành lang phẳng làm mất tính quan sát dọc trục.
+- **Trapezoidal vs. S-Curve Motion Profiles:** Cách hạn chế gia tốc (*acceleration*) và độ giật (*jerk*) để chống trượt bánh trên robot vi sai (*differential-drive*).
 
 ---
 
-## Module 3: Phân tích định lượng 4 lượt thực nghiệm (`n = 4`, `24/24 OK`)
+## Module 2: Hệ quy chiếu TF2, Phép ghép Pose 20 Hz & Kiến trúc Không-Nav2 (`--direct`)
 
-### 3.1. Tổng hợp 4 lượt liên tiếp (`258.80 m`)
+### 2.1. Tại sao không điều khiển bằng `/amcl_pose` mà phải ghép `T(map → odom) · T(odom → base_link)`?
+- **Bản chất tần số & độ trễ:** `/amcl_pose` chỉ được phát khi robot di chuyển vượt ngưỡng `update_min_d / update_min_a` (thường `1–3 Hz`, giật cục). Nếu đưa tín hiệu `2 Hz` vào vòng lặp điều khiển, xe sẽ lắc mạnh quanh đường thẳng.
+- **Cơ chế chuẩn của cây TF2 trong ROS 2:**
+  $$T_{\text{map}\to\text{base}}(t) = T_{\text{map}\to\text{odom}}(t_{\text{AMCL}}) \cdot T_{\text{odom}\to\text{base}}(t_{\text{odom}})$$
+  - `T(map → odom)` là **lượng hiệu chỉnh trôi** do AMCL cập nhật chậm (chỉ thay đổi nhỏ theo từng bước).
+  - `T(odom → base_link)` từ `/<ns>/odom` chạy mượt ở `20–50 Hz`.
+  - Khi ghép hai phép biến đổi 2D này trong [`scripts/central_dispatcher.py`](../scripts/central_dispatcher.py), bộ điều khiển có được tư thế vừa **mượt 20 Hz** vừa **không bị trôi dài hạn**.
 
-| Lượt chạy | Thành công | Quãng đường | **CTE mean** | CTE min / max | Tổng `wait` | `Scan lat max` |
-|---|---:|---:|---:|---:|---:|---:|
-| Run 1 (`17:30`) | `6/6` | 64.70 m | `2.18 cm` | `1.50 / 3.30 cm` | `20.6 s` | `670.6 ms` |
-| Run 2 (`17:44`) | `6/6` | 64.70 m | `2.22 cm` | `0.90 / 4.00 cm` | `17.6 s` | `660.7 ms` |
-| Run 3 (`17:56`) | `6/6` | 64.70 m | `1.97 cm` | `0.80 / 3.10 cm` | `14.0 s` | `776.9 ms` |
-| Run 4 (`18:04`) | `6/6` | 64.70 m | `2.15 cm` | `1.20 / 4.20 cm` | `17.6 s` | `689.4 ms` |
-| **Tổng / TB (`n=4`)** | **`24/24 (100%)`** | **`258.80 m`** | **`2.13 ± 0.11 cm`** | **`0.80 / 4.20 cm`** | **`17.5 ± 2.7 s`** | **`652.5 ± 37.3 ms`** |
+### 2.2. Xử lý bản đồ nghiêng bằng phép xoay hệ tọa độ 2D
+- Do dịch vụ `/robot3/reset_pose` không được `create3_repub` chuyển tiếp, bản đồ SLAM `kltn_arena_boxes` nghiêng `+17.72°` (`wall_forward_yaw_rad = +1.8801 rad`).
+- Thay vì ép reset phần cứng, toàn bộ lưới `4×4` được định nghĩa trong hệ trục gắn tường `(u, v)` rồi biến đổi sang tọa độ bản đồ `(x, y)` trong [`config/grid_kltn_boxes_4x4.yaml`](../config/grid_kltn_boxes_4x4.yaml), đảm bảo mọi cạnh lưới song song `0.00°` với tường/gạch và giữ khoảng hở an toàn tối thiểu `0.44 m` quanh 2 thùng.
 
-### 3.2. Phân tích theo từng Robot (`8` tác vụ / robot)
-- **`/robot1`:** `75.60 m`, `CTE = 1.60 ± 0.59 cm` (max `2.60 cm`), `wait = 0.0 s`.
-- **`/robot2`:** `89.40 m`, `CTE = 1.75 ± 0.41 cm` (max `2.40 cm`), `wait = 59.8 s`.
-- **`/robot3`:** `93.80 m`, `CTE = 3.04 ± 0.76 cm` (max `4.20 cm`), `wait = 10.1 s`.
+### 2.3. Đánh đổi kiến trúc: Nav2 MPPI vs. Direct Grid Controller (`--direct`)
+- **Nav2 MPPI:** Mạnh khi môi trường tự do, vật cản xuất hiện bất ngờ cần bẻ đường cong mượt; nhưng nặng RAM (`~500–600 MB/robot`), dễ tạo *ghost obstacles* trên `local_costmap`, và hay cắt góc cua 90° (`CTE = 25.8–26.2 cm`).
+- **Direct Grid Controller (`--direct`):** Chỉ giữ tầng Localization, thay toàn bộ Nav2 Navigation bằng bộ điều khiển 2 pha (**Xoay tại chỗ đúng góc lưới → Đi thẳng bám tâm làn**) + phanh khẩn cấp LiDAR phía trước. Giảm RAM ~`1.5–1.8 GB` cho 3 xe (dư địa mở rộng 5 xe) và giảm `CTE` hơn 6 lần.
 
-### 3.3. So sánh tiến hóa 3 phiên bản (V1 → V2 → V3)
-
-| Phiên bản | Quy mô kiểm chứng | Tỷ lệ đạt | `CTE` TB | `CTE` max | Đặc điểm kiến trúc |
-|---|---:|---:|---:|---:|---|
-| Day 05 — V1 (Nav2 MPPI) | 1 lượt (6 task, 21.6 m) | 100% | `13.90 cm` | `26.20 cm` | Full Nav2 `FollowPath` |
-| Day 05 — V2 (Direct 2 chiều) | 2 lượt (12 task, 40.8 m) | 100% | `4.50 cm` | `8.50 cm` | Bỏ Nav2 Navigation, giữ AMCL mặc định |
-| **Day 06 — V3 (Direct 1 chiều + Anti-drift)** | **4 lượt (24 task, 258.8 m)** | **100%** | **`2.13 ± 0.11 cm`** | **`4.20 cm`** | **AMCL tuned + 2 thùng mốc + Ramp + 1 chiều `4×4`** |
+### Gợi ý tìm hiểu sâu thêm (Module 2)
+- **REP-105 (Coordinate Frames for Mobile Platforms):** Quy chuẩn chính thức của ROS 2 về vai trò của `map`, `odom`, `base_link` và tại sao `odom` phải liên tục còn `map` có thể nhảy rời rạc.
+- **Biến đổi cứng 2D trên nhóm Lie $SE(2)$:** Cách nhân ma trận biến đổi đồng nhất `3×3` để hiểu bản chất phép ghép `map → odom → base_link`.
+- **Differential-Drive Kinematics & Pure Pursuit / Stanley Controller:** So sánh bộ điều khiển *Rotate-in-Place → Straight* hiện tại với *Pure Pursuit* hoặc *Stanley* khi cần giữ tốc độ cao qua khúc cua.
 
 ---
 
-## Module 4: Hai phát hiện sâu về cơ chế khóa nút & Deadlock trên lưới 1 chiều
+## Module 3: Lý thuyết Đồ thị Có hướng 1 Chiều, Khóa Tài nguyên & Bản chất Deadlock
 
-### 4.1. Tại sao `/robot2` luôn khởi động chậm `11.5–18.1 s` so với `/robot1` và `/robot3`?
-- Tại `t = 0`: `/robot1` ở `(0,0)` (cột chẵn → đi lên) và `/robot3` ở `(2,0)` (cột chẵn → đi lên) đều có ô trước mặt trống nên xuất phát ngay.
-- `/robot2` ở `(1,0)` (cột lẻ → đi xuống đụng tường; hàng chẵn → đi sang trái) nên **lối thoát duy nhất hợp lệ là đi vào `(0,0)`** — đúng ô `/robot1` đang giữ khóa.
-- Vì khóa nút hiện tại giải phóng theo kiểu **Node-to-Node** (chỉ nhả `(0,0)` sau khi `/robot1` đi hết cạnh `1.95 m` tới `(0,1)`), `/robot2` buộc phải đứng chờ `11.5–18.1 s`.
-- **Hướng tối ưu cho phiên bản sau:** Bổ sung **Early Lock Release** (nhả khóa ô cũ khi robot đã rời tâm ô cũ `> 0.70 m`, gấp đôi đường kính xe `0.34 m`) để rút thời gian chờ khởi động xuống `~3–4 s`.
+### 3.1. Tại sao dùng đồ thị 1 chiều luân phiên `4×4` (`--directed`)?
+- **Quy tắc chiều đi:** Cột chẵn đi lên (`+r`), cột lẻ đi xuống (`-r`); hàng chẵn đi trái (`-c`), hàng lẻ đi phải (`+c`).
+- **Tính liên thông mạnh (*Strongly Connected Directed Graph*):** Mọi nút đều đi tới được mọi nút khác mà không bao giờ có 2 xe đi ngược chiều trên cùng 1 cạnh → **triệt tiêu xung đột đối đầu (*Head-on / Edge Swap Conflict*) ngay từ tầng đồ thị**.
+- **Chu trình Single-Load + Tín hiệu thực tế:** 6 đơn `P → C/D`, dừng thao tác `2.0 s` đúng tại điểm nhận/trả hàng của tác vụ hiện tại kèm tín hiệu âm thanh `/<ns>/cmd_audio` (`1 bíp 880 Hz` khi Pickup, `2 bíp 660→990 Hz` khi Dropoff).
 
-### 4.2. Giải mã phân bố 2 đỉnh (Bimodal) ở cặp `(T3, T6)` — Lỗi *False-Positive Deadlock Breaker*
-- Cả `T3:P3→D3` (`/robot3`) và `T6:P3→C3` (`/robot2`) đều dùng chung trạm `P3 (3,1)`.
-- Số liệu 4 lượt chia làm 2 chế độ đối xứng hoàn hảo:
-  - **Run 1 & Run 3:** `T3 = 105.3 / 107.8 s` (`wait = 0.0 s`) | `T6 = 156.8 / 153.9 s` (`wait = 2.5 s` = **1× ngưỡng `2.5 s`**).
-  - **Run 2 & Run 4:** `T6 = 107.3 / 108.8 s` (`wait = 0.0 s`) | `T3 = 200.2 / 199.0 s` (`wait = 5.0–5.1 s` = **2× ngưỡng `2.5 s`**).
-- **Nguyên nhân gốc:** Xe vào `P3` trước cần `2.0 s` thao tác + `~3–5 s` rời nút (`~6 s`), trong khi ngưỡng **Deadlock Breaker** đang đặt chỉ **`2.5 s`**. Xe đến sau vừa chờ quá `2.5 s` đã bị ép bước tránh (**Step-Aside**) sang ô khác; mà trên **lưới 1 chiều**, mỗi lần lệch làn sẽ bị cuốn đi trọn 1 vòng lớn (**phạt `+45–48 s`/lần**).
-- **Bài học thiết kế:** Trên lưới 1 chiều (vốn đã không thể xảy ra đối đầu trực diện 2 chiều), ngưỡng Deadlock Breaker phải lớn hơn tổng thời gian thao tác + rời nút (`> 12–15 s`) hoặc chỉ kích hoạt khi phát hiện **chu trình chờ thực sự (*Wait-For Graph cycle*)**.
+### 3.2. Phân tích 2 cơ chế gây trễ quan trọng đã đo được trên thực tế
+
+#### (A) Độ trễ khởi động `11.5–18.1 s` của `/robot2` (Khóa Node-to-Node + Hình học cột lẻ)
+- Ở `t = 0`, `/robot1 (0,0)` và `/robot3 (2,0)` nằm trên cột chẵn nên đi thẳng lên ngay.
+- `/robot2 (1,0)` nằm trên cột lẻ + hàng chẵn → lối thoát hợp lệ duy nhất là sang trái vào `(0,0)` đang bị `/robot1` khóa giữ cho tới khi `/robot1` đi hết `1.95 m` tới `(0,1)`.
+- **Nguyên lý tối ưu (*Early Lock Release*):** Giải phóng khóa ô cũ ngay khi thân xe đã rời tâm ô cũ `> 0.70 m` (gấp đôi đường kính `0.34 m`) thay vì chờ chạm đích ô mới.
+
+#### (B) Giải mã phân bố 2 đỉnh (Bimodal) của `(T3, T6)` — *False-Positive Deadlock Breaker*
+Khi ghép cặp 2 tác vụ cùng tranh trạm `P3 (3,1)` qua 4 lượt:
+- **Run 1 & Run 3:** `/robot3` vào `P3` trước (`T3 = 105.3 / 107.8 s`, `wait = 0 s`) → `/robot2` đến sau chờ chạm ngưỡng `2.5 s` (`wait = 2.5 s` = **1×**), bị ép Step-Aside đi vòng 1 lượt (`T6 = 156.8 / 153.9 s`, tăng `+48 s`).
+- **Run 2 & Run 4:** `/robot2` vào `P3` trước (`T6 = 107.3 / 108.8 s`, `wait = 0 s`) → `/robot3` đến sau chạm ngưỡng `2.5 s` (**2×**, `wait = 5.0–5.1 s`), bị ép Step-Aside 2 lần (`T3 = 200.2 / 199.0 s`, tăng `+93 s`).
+- **Bản chất sai lầm thiết kế được phát hiện:** Trên lưới 1 chiều, một xe đứng chờ xe trước thao tác `2.0 s` + rời nút `~4 s` là **chờ hợp lệ (Blocking / Congestion)**, **KHÔNG phải Deadlock**. Đặt timeout `2.5 s` tạo ra **cảnh báo giả (*False-Positive Deadlock*)** gây phạt nặng hơn nhiều so với đứng chờ thêm `3 s`.
+
+### Gợi ý tìm hiểu sâu thêm (Module 3)
+- **Multi-Agent Path Finding (MAPF) & Conflict-Based Search (CBS):** Phân biệt *Vertex Conflict* (tranh nút) và *Edge/Swap Conflict* (đối đầu cạnh), và cách CBS/Prioritized Planning giải quyết theo không gian–thời gian `(x, y, t)`.
+- **4 Điều kiện Coffman & Đồ thị Chờ (*Wait-For Graph — WFG*):** Cách phát hiện deadlock chính xác bằng thuật toán tìm chu trình có hướng (*Cycle Detection*, DFS) trên đồ thị chờ `A → B → ... → A` thay vì dùng timeout mù.
+- **Livelock vs. Deadlock:** Hiểu hiện tượng xe liên tục né qua né lại không tiến gần đích (rất dễ xảy ra khi đặt ngưỡng Step-Aside quá nhạy).
+
+---
+
+## Module 4: Phương pháp Thực nghiệm, Thống kê Lặp lại (`n = 4`) & Bất định Thực tế
+
+### 4.1. Tổng hợp dữ liệu thực nghiệm `n = 4` (`24/24 OK`, `258.80 m`)
+
+| Lượt chạy | Tỷ lệ đạt | `CTE` mean | `CTE` min / max | Tổng `wait` | `Scan lat max` |
+|---|---:|---:|---:|---:|---:|
+| Run 1 (`17:30`) | `6/6` | `2.18 cm` | `1.50 / 3.30 cm` | `20.6 s` | `670.6 ms` |
+| Run 2 (`17:44`) | `6/6` | `2.22 cm` | `0.90 / 4.00 cm` | `17.6 s` | `660.7 ms` |
+| Run 3 (`17:56`) | `6/6` | `1.97 cm` | `0.80 / 3.10 cm` | `14.0 s` | `776.9 ms` |
+| Run 4 (`18:04`) | `6/6` | `2.15 cm` | `1.20 / 4.20 cm` | `17.6 s` | `689.4 ms` |
+| **Tổng / TB (`n=4`)** | **`24/24`** | **`2.13 ± 0.11 cm`** | **`0.80 / 4.20 cm`** | **`17.5 ± 2.7 s`** | **`652.5 ± 37.3 ms`** |
+
+- **Theo từng robot (`8` task/xe):** `/robot1` (`1.60 ± 0.59 cm`), `/robot2` (`1.75 ± 0.41 cm`), `/robot3` (`3.04 ± 0.76 cm`).
+
+### 4.2. Phân tách 2 loại sai số thời gian trong dữ liệu thực
+1. **Sai số mô hình có hệ thống (*Systematic Model Bias*):** Công thức `t_est = d / 0.22` bỏ qua `4.0 s` thao tác + `~5–6 s` cho mỗi lần xoay 90° với `max_w = 0.35 rad/s` + ramp → tạo ra độ lệch cố định (như `T4` luôn đạt `133.4 ± 0.7 s` so với `t_est = 62.7 s`). Loại sai số này **có thể dự đoán và hiệu chỉnh được** bằng mô hình thời gian có cộng số góc cua `N_turns`.
+2. **Bất định ngẫu nhiên (*Stochastic Uncertainty*):**
+   - **Bất định truyền thông:** Độ trễ `/scan` trên mạng lab dùng chung đạt `652.5 ± 37.3 ms` (peak `776.9 ms`).
+   - **Bất định tương tác đa xe:** Chỉ cần lệch pha `1–2 s` khi tới nút giao tranh `P3`, thứ tự vào trạm đảo ngược và làm thời gian hoàn thành tác vụ nhảy giữa 2 trạng thái (`107 s` vs `155 s` / `200 s`) — minh họa rõ lý do lập lịch tĩnh (*offline static scheduling*) thường vỡ khi chạy trên robot thật.
+
+### Gợi ý tìm hiểu sâu thêm (Module 4)
+- **Systematic Error vs. Random (Stochastic) Uncertainty:** Cách hiệu chỉnh mô hình thời gian di chuyển thực tế $t_{\text{model}} = d / v_{\text{eff}} + N_{\text{turn}} \cdot t_{90^\circ} + t_{\text{service}}$ rồi chỉ mô hình hóa phần dư thành biến ngẫu nhiên.
+- **Bimodal Distribution & Queueing Effects in Multi-Robot Systems:** Tại sao thời gian hoàn thành trong hệ thống đa robot thường không tuân theo phân phối chuẩn Gaussian mà hay lệch phải (*right-skewed*) hoặc 2 đỉnh (*bimodal*).
+- **QoS & DDS Transport Latency (CycloneDDS + Zenoh):** Hiểu cách `Best Effort` vs `Reliable` và băng thông Wi-Fi chia sẻ ảnh hưởng đến độ trễ cảm biến khi tăng số robot từ 3 lên 5.
 
 ---
 

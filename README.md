@@ -41,27 +41,34 @@ ROS2-Learning/
 │   ├── kltn_arena_draft_map.png                # Bản đồ vùng sàn thực nghiệm tập trung (~4.7–5.4m x 13.45m, bỏ phần tia lọt)
 │   ├── fleet_direct_trajectories.png           # Điều phối trung tâm 3 robot (--direct, phân khu R/P/C/D, 6/6 OK, 76.9s)
 │   ├── fleet_direct_run2_trajectories.png      # Quỹ đạo lượt 2 với 4 lần Deadlock Breaker step-aside (6/6 OK, CTE 1.9–4.9cm)
-│   └── fleet_direct_run2.gif                   # Ảnh động GIF mô phỏng lại trực quan lượt 2 (8x replay, có khoảng cách & góc lệch tường)
-├── config/                                     # File cấu hình ROS 2 / Nav2 / DDS đã tối ưu cho hạ tầng lab
+│   ├── fleet_direct_run2.gif                   # Ảnh động GIF Day 05 lượt 2 (8x replay, có khoảng cách & góc lệch tường)
+│   └── kltn_boxes_v3_sim.gif                   # Ảnh động GIF Day 06 V3 tái hiện thực nghiệm Run 3 (4×4 1 chiều, 2 thùng mốc, CTE 1.97cm)
+├── config/                                     # File cấu hình ROS 2 / Nav2 / AMCL / SLAM / DDS đã tối ưu cho hạ tầng lab
 │   ├── nav2_robot3.yaml                        # Bypass collision_monitor + transform_tolerance: 2.0
-│   └── cyclonedds_multi.xml                    # CycloneDDS loopback với MaxAutoParticipantIndex=120 cho đa robot
+│   ├── cyclonedds_multi.xml                    # CycloneDDS loopback với MaxAutoParticipantIndex=120 cho đa robot
+│   ├── amcl_kltn.yaml                          # AMCL tinh chỉnh chống trôi (180 tia, update 0.10m/0.08rad, 2500 hạt)
+│   ├── slam_localization_kltn.yaml             # Cấu hình slam_toolbox chế độ localization (scan-matching ~550 tia)
+│   └── grid_kltn_boxes_4x4.yaml                # Tọa độ lưới 1 chiều 4×4 xoay khớp góc tường +17.72° (min clearance 0.44m)
 ├── docs/                                       # Tài liệu kỹ thuật & sổ tay thực hành
-│   ├── command_playbooks.txt                   # Sổ lệnh đầy đủ chia rạch ròi theo từng kịch bản (Day 02 -> Day 04)
-│   ├── troubleshooting_log.md                  # Sổ tay 9 lỗi thực tế & lệnh chẩn đoán chuẩn tại lab
+│   ├── command_playbooks.txt                   # Sổ lệnh đầy đủ chia rạch ròi theo từng kịch bản (Day 02 -> Day 05)
+│   ├── drift_reduction_playbook.txt            # Quy trình triển khai & đối chứng 4 giải pháp chống trôi định vị (Day 06)
+│   ├── troubleshooting_log.md                  # Sổ tay 16 lỗi thực tế & lệnh chẩn đoán chuẩn tại lab
 │   ├── day01_lab_checklist.txt                 # Checklist chuẩn bị thực hành ROS 2 & TurtleBot 4
 │   ├── day04_lab_runbook.txt                   # Ghi chú chạy nhanh riêng cho buổi lab Day 04
 │   └── references.txt                          # Link tài liệu chính thức (ROS 2 Jazzy, TB4, Nav2)
-├── logs/                                       # Bộ dữ liệu thực nghiệm CSV (18 file, 53 chặng OK 100%)
+├── logs/                                       # Bộ dữ liệu thực nghiệm CSV (Day 04: 18 file; Day 05: 16 file; Day 06 V3: 4 file n=4)
 ├── maps/                                       # Bản đồ phòng lab quét bằng SLAM Toolbox trên /robot3
 │   ├── lab_map.{yaml,pgm}                      # Bản đồ khu thực hành chính (137 x 406 px ≈ 6.85m x 20.30m)
 │   ├── makerspace_draft_map.{yaml,pgm}         # Bản đồ nháp toàn khu Makerspace (268 x 557 px ≈ 13.40m x 27.85m)
-│   └── kltn_arena_draft_map.{yaml,pgm}         # Bản đồ nháp khu vực thực nghiệm mở rộng (255 x 467 px ≈ 12.75m x 23.35m)
+│   ├── kltn_arena_draft_map.{yaml,pgm}         # Bản đồ nháp khu vực thực nghiệm mở rộng (255 x 467 px ≈ 12.75m x 23.35m)
+│   └── kltn_arena_boxes.{yaml,pgm}             # Bản đồ sân thực nghiệm V3 có 2 thùng carton mốc so le (216 x 357 px)
 ├── review/                                     # Sổ tay kỹ thuật & bài giảng theo từng Module (.md)
 │   ├── day01_review.md                         # Day 01: Mô phỏng Gazebo Harmonic & nền tảng ROS 2
 │   ├── day02_turtlebot4_lab_review.md          # Day 02: Thực tế /robot3 (Driving, SLAM, AMCL, Nav2)
 │   ├── day03_task_package_review.md            # Day 03: Package tb4_task_demo & thực nghiệm A -> B -> C
 │   ├── day04_multirobot_lab_review.md          # Day 04: Đa robot đồng thời (2–3 xe), CycloneDDS & thống kê 18 CSV
-│   └── day05_central_dispatcher_review.md      # Day 05: Central Fleet Dispatcher, Direct Grid Controller & Deadlock Breaker
+│   ├── day05_central_dispatcher_review.md      # Day 05: Central Fleet Dispatcher, Direct Grid Controller & Deadlock Breaker
+│   └── day06_v3_directed_fleet_review.md       # Day 06: V3 Chống trôi định vị, Lưới 1 chiều 4×4, Thực nghiệm n=4 & Phân tích Deadlock
 ├── ros2_ws/src/                                # ROS 2 Workspace chứa các package tự phát triển
 │   └── tb4_task_demo/                          # Package Python giao chuỗi nhiệm vụ Nav2 & ghi log CSV bất định
 │       ├── package.xml                         # Khai báo package & dependencies
@@ -69,11 +76,15 @@ ROS2-Learning/
 │       ├── config/waypoints_*.yaml             # Tọa độ tuyến cho /robot3, /robot1 và /robot2
 │       └── tb4_task_demo/task_runner.py        # Node ActionClient + đo t_est/t_actual/scan_latency/battery -> CSV
 └── scripts/                                    # Script tiện ích & điều phối trung tâm dùng chung cho nhiều robot (/robot1../robot5)
-    ├── central_dispatcher.py                   # Central Fleet Dispatcher (MPPI + --direct Rotate->Straight + Node Lock + Deadlock Breaker)
+    ├── central_dispatcher.py                   # Central Fleet Dispatcher (MPPI + --direct + --directed 1 chiều + Ramp + Audio beep)
     ├── grid_path_follower.py                   # Gửi quỹ đạo lưới cạnh thẳng (edge-by-edge) tới /<ns>/follow_path & đo CTE
     ├── init_pose.py                            # Tự nạp /initialpose + nomotion_update hoặc --auto-spin khóa AMCL không cần RViz2
     ├── nav2_robot.launch.py                    # Wrapper Nav2 remap velocity_smoother -> /<ns>/cmd_vel
-    └── send_nav_goal.py                        # Script độc lập gửi 1 mục tiêu tới /<ns>/navigate_to_pose
+    ├── slam_localize.launch.py                 # Wrapper chạy slam_toolbox chế độ localization theo namespace
+    ├── send_nav_goal.py                        # Script độc lập gửi 1 mục tiêu tới /<ns>/navigate_to_pose
+    ├── run_v3_init.sh                          # Script chạy 1 dòng khởi tạo & tự xoay khóa AMCL cho 3 robot bản V3
+    ├── run_v3_fleet.sh                         # Script chạy 1 dòng kịch bản điều phối 3 robot V3 lưới 1 chiều 4×4
+    └── stats_v3.sh                             # Script thống kê nhanh bảng chỉ số từ log CSV mới nhất / cả ngày
 ```
 
 ---
@@ -192,8 +203,8 @@ ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_s
 **8. Replay Lượt 2 Day 05 (GIF tốc độ `8×` — xuất phát lệch pha, `6/6 OK`, 0 va chạm, 4 lần `Deadlock Breaker`, kèm khoảng cách & độ nghiêng `+2.26°` so với tường lab):**
 ![GIF minh họa chuyển động 3 robot và 4 lần Deadlock Breaker](assets/fleet_direct_run2.gif)
 
-**9. Hệ thống V3 Day 06 (Lưới 1 chiều `4×4` + 2 thùng mốc so le + Single-Load + bíp 2s — đã kiểm chứng `n = 4` lượt thật: `24/24 OK`, `258.8 m`, `CTE = 2.13 ± 0.11 cm`):**
-![GIF mô phỏng hệ thống V3 lưới 1 chiều 4x4 với 2 thùng mốc](assets/kltn_boxes_v3_sim.gif)
+**9. Hệ thống V3 Day 06 — Tái hiện thực nghiệm Run 3 (10× speed từ CSV thực đo: `6/6 OK`, `CTE = 1.97 cm`, lưới 1 chiều `4×4` xoay khớp tường + 2 thùng mốc, đúng trình tự phân công `R1:T1→T4`, `R2:T2→T6`, `R3:T5→T3`, trễ khởi động `11.5 s` của R2, dừng thao tác `2 s` + bíp và 1 lần Step-Aside ở `T6`):**
+![GIF tái hiện thực nghiệm Run 3 hệ thống V3 lưới 1 chiều 4x4](assets/kltn_boxes_v3_sim.gif)
 
 ---
 
