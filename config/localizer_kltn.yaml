@@ -1,0 +1,18 @@
+# Cau hinh tinh chinh tb4_localizer cho kho luoi 4x4 (xoay 90 deg lien tuc tren san gach bong)
+# Ke thua tu longnp54/localizer-tool/tb4_localizer/config/localizer.yaml
+# Diem thay doi chinh: tang rate_xy (0.02->0.08 m/s) va rate_th_deg (0.5->4.0 deg/s)
+# de keo sua kip sai so truot banh ngay sau moi cu xoay 90 deg.
+/**:
+  ros__parameters:
+    scan_step: 4
+    ekf:
+      sigma_xy: 0.04
+      sigma_th_deg: 1.0
+      c_min: 0.85
+      rate_xy: 0.08
+      rate_th_deg: 4.0
+    global:
+      enable: true
+      min_share: 0.7
+      rival: 0.92
+      lost_after: 16

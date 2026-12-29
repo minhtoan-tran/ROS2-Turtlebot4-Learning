@@ -1,0 +1,7 @@
+timestamp,robot_ns,mode,task_id,status,d_grid_m,t_est_s,t_actual_s,delta_t_s,wait_lock_s,cte_mean_m,scan_lat_max_ms
+2026-12-29T16:36:24,/robot1,direct_v4loc,T1:P1->D1,OK,5.10,23.18,29.79,+6.61,0.00,0.020,610.0
+2026-12-29T16:37:01,/robot3,direct_v4loc,T5:P2->D2,OK,9.00,40.91,66.25,+25.34,0.00,0.039,659.3
+2026-12-29T16:37:05,/robot2,direct_v4loc,T2:P2->C2,OK,7.80,35.46,71.11,+35.65,5.02,0.026,665.2
+2026-12-29T16:38:43,/robot1,direct_v4loc,T4:P1->C1,OK,13.80,62.73,138.54,+75.81,0.00,0.028,620.0
+2026-12-29T16:38:55,/robot2,direct_v4loc,T6:P3->C3,OK,14.55,66.14,109.92,+43.78,0.00,0.021,668.2
+2026-12-29T16:39:08,/robot3,direct_v4loc,T3:P3->D3,OK,14.45,65.68,127.10,+61.41,20.62,0.038,642.4

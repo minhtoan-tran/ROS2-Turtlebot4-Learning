@@ -153,9 +153,10 @@ class RobotState:
     home_cell: Tuple[int, int]
     current_cell: Tuple[int, int]
     reserved_cell: Optional[Tuple[int, int]] = None
-    # Pose 20Hz (tu map->odom + odom) hoac fallback amcl_pose
+    # Pose 20Hz (tu map->odom + odom hoac truc tiep tu tb4_localizer /<ns>/pose)
     pose_xy: Optional[Tuple[float, float]] = None
     pose_yaw: float = -1.5708
+    pose_rx_t: float = 0.0
     tf_map_odom: Optional[Tuple[float, float, float]] = None
     odom_pose: Optional[Tuple[float, float, float]] = None
     front_blocked: bool = False
@@ -187,7 +188,8 @@ class CentralFleetDispatcher(Node):
     def __init__(self, robots: List[Tuple[str, Tuple[int, int]]], tasks: List[Tuple[str, str, str]],
                  v_nom: float = 0.22, dry_run: bool = False, direct: bool = False,
                  directed: bool = False, use_ramp: bool = True, max_w: float = 0.35,
-                 max_accel_v: float = 0.25, max_accel_w: float = 0.60, service_time: float = 2.0):
+                 max_accel_v: float = 0.25, max_accel_w: float = 0.60, service_time: float = 2.0,
+                 pose_source: str = 'tf', deadlock_timeout: float = 2.5, early_release_m: float = 0.0):
         super().__init__('central_fleet_dispatcher')
         self.v_nom = v_nom
         self.dry_run = dry_run
@@ -198,6 +200,9 @@ class CentralFleetDispatcher(Node):
         self.max_accel_v = max_accel_v
         self.max_accel_w = max_accel_w
         self.service_time = service_time
+        self.pose_source = pose_source  # 'tf' (AMCL/SLAM) or 'localizer' (tb4_localizer /<ns>/pose)
+        self.deadlock_timeout = deadlock_timeout
+        self.early_release_m = early_release_m
         self.pending_tasks = list(tasks)
         self.completed_logs = []
         self.mission_start_t = time.time()
@@ -220,23 +225,31 @@ class CentralFleetDispatcher(Node):
             if not dry_run:
                 self.audio_pubs[ns] = self.create_publisher(AudioNoteVector, f'{ns}/cmd_audio', 10)
                 self.create_subscription(
-                    PoseWithCovarianceStamped, f'{ns}/amcl_pose',
-                    lambda msg, n=ns: self._on_amcl(n, msg), amcl_qos
-                )
-                self.create_subscription(
                     LaserScan, f'{ns}/scan',
                     lambda msg, n=ns: self._on_scan(n, msg), qos_profile_sensor_data
                 )
+                if pose_source == 'localizer':
+                    # tb4_localizer phat /<ns>/pose (RELIABLE + VOLATILE, 20 Hz, da lam muot)
+                    self.create_subscription(
+                        PoseWithCovarianceStamped, f'{ns}/pose',
+                        lambda msg, n=ns: self._on_localizer_pose(n, msg), 10
+                    )
+                else:
+                    self.create_subscription(
+                        PoseWithCovarianceStamped, f'{ns}/amcl_pose',
+                        lambda msg, n=ns: self._on_amcl(n, msg), amcl_qos
+                    )
                 if direct:
                     self.cmd_pubs[ns] = self.create_publisher(TwistStamped, f'{ns}/cmd_vel', 10)
-                    self.create_subscription(
-                        TFMessage, f'{ns}/tf',
-                        lambda msg, n=ns: self._on_tf(n, msg), 20
-                    )
-                    self.create_subscription(
-                        Odometry, f'{ns}/odom',
-                        lambda msg, n=ns: self._on_odom(n, msg), qos_profile_sensor_data
-                    )
+                    if pose_source != 'localizer':
+                        self.create_subscription(
+                            TFMessage, f'{ns}/tf',
+                            lambda msg, n=ns: self._on_tf(n, msg), 20
+                        )
+                        self.create_subscription(
+                            Odometry, f'{ns}/odom',
+                            lambda msg, n=ns: self._on_odom(n, msg), qos_profile_sensor_data
+                        )
                 else:
                     self.action_clients[ns] = ActionClient(self, FollowPath, f'{ns}/follow_path')
 
@@ -267,6 +280,15 @@ class CentralFleetDispatcher(Node):
         q = msg.pose.pose.orientation
         st.odom_pose = (p.x, p.y, quat_to_yaw(q))
         self._update_composed_pose(st)
+
+    def _on_localizer_pose(self, ns: str, msg: PoseWithCovarianceStamped):
+        st = self.robots[ns]
+        x, y = msg.pose.pose.position.x, msg.pose.pose.position.y
+        st.pose_xy = (x, y)
+        st.pose_yaw = quat_to_yaw(msg.pose.pose.orientation)
+        st.pose_rx_t = time.time()
+        if st.active_edge is not None and st.direct_phase == 'DRIVE':
+            st.cte_samples.append(point_to_seg_dist(x, y, st.active_edge[0], st.active_edge[1]))
 
     def _on_amcl(self, ns: str, msg: PoseWithCovarianceStamped):
         st = self.robots[ns]
@@ -350,14 +372,25 @@ class CentralFleetDispatcher(Node):
                     self.get_logger().error(f'{ns}/follow_path NOT available!')
                     return False
         t0 = time.time()
-        while (time.time() - t0) < 4.0:
+        wait_lim = 15.0 if self.pose_source == 'localizer' else 4.0
+        while (time.time() - t0) < wait_lim:
             rclpy.spin_once(self, timeout_sec=0.05)
-            if self.direct:
+            if self.pose_source == 'localizer':
+                if all(r.pose_xy is not None for r in self.robots.values()):
+                    break
+            elif self.direct:
                 if all(r.tf_map_odom is not None and r.odom_pose is not None for r in self.robots.values()):
                     break
             else:
                 if all(r.pose_xy is not None for r in self.robots.values()):
                     break
+
+        missing = [ns for ns, st in self.robots.items() if st.pose_xy is None]
+        if self.pose_source == 'localizer' and missing:
+            self.get_logger().error(
+                f'Chua nhan duoc /<ns>/pose tu tb4_localizer cho {missing} sau {wait_lim:.0f}s -> huy chay an toan!'
+            )
+            return False
 
         self.cell_owner.clear()
         for ns, st in self.robots.items():
@@ -469,7 +502,11 @@ class CentralFleetDispatcher(Node):
 
     def _step_direct_control(self, st: RobotState):
         if st.pose_xy is None:
-            self._pub_cmd(st.ns, 0.0, 0.0)
+            self._pub_cmd(st.ns, 0.0, 0.0, immediate=True)
+            return
+        if self.pose_source == 'localizer' and not self.dry_run and (time.time() - st.pose_rx_t) > 0.6:
+            # Stale pose watchdog (docs/03_setup.md §6): dung xe ngay neu mat /<ns>/pose > 0.6s
+            self._pub_cmd(st.ns, 0.0, 0.0, immediate=True)
             return
 
         if st.status == 'SERVICING':
@@ -529,7 +566,14 @@ class CentralFleetDispatcher(Node):
             st.reserved_cell = None
             st.active_edge = None
             st.status = 'IDLE'
-            self._finish_task(st, 'FAIL_TIMEOUT')
+            if st.returning_home:
+                # Neu timeout khi dang ve HOME, giu nguyen muc tieu de thu lai thay vi ALIGN_HOME giua duong
+                st.returning_home = False
+                st.task_id = None
+                st.task_waypoints.clear()
+                st.task_wp_kinds.clear()
+            else:
+                self._finish_task(st, 'FAIL_TIMEOUT')
             return
 
         if st.direct_phase == 'ROTATE':
@@ -547,6 +591,15 @@ class CentralFleetDispatcher(Node):
                 st.direct_phase = 'ROTATE'
                 self._pub_cmd(st.ns, 0.0, 0.0, immediate=True)
                 return
+            # Early Lock Release: khi da roi tam o cu >= early_release_m trong pha DRIVE, nha khoa o cu som
+            if (self.early_release_m > 0.0 and st.active_edge is not None
+                    and self.cell_owner.get(st.current_cell) == st.ns):
+                dist_old = math.hypot(x - st.active_edge[0][0], y - st.active_edge[0][1])
+                if dist_old >= self.early_release_m:
+                    del self.cell_owner[st.current_cell]
+                    self.get_logger().info(
+                        f'  [{st.ns}] EARLY RELEASE {st.current_cell} (cleared {dist_old:.2f}m)'
+                    )
             # LiDAR Safety Stop
             if st.front_blocked:
                 self._pub_cmd(st.ns, 0.0, 0.0, immediate=True)
@@ -561,10 +614,11 @@ class CentralFleetDispatcher(Node):
         cte_mean = sum(st.cte_samples) / len(st.cte_samples) if st.cte_samples else 0.0
         scan_max = max(st.scan_latencies) if st.scan_latencies else 0.0
         if not st.returning_home:
+            mode_val = ('direct_v4loc' if self.pose_source == 'localizer' else 'direct') if self.direct else 'mppi'
             row = {
                 'timestamp': datetime.now().isoformat(timespec='seconds'),
                 'robot_ns': st.ns,
-                'mode': 'direct' if self.direct else 'mppi',
+                'mode': mode_val,
                 'task_id': st.task_id,
                 'status': status_str,
                 'd_grid_m': f'{st.task_est_dist:.2f}',
@@ -693,7 +747,7 @@ class CentralFleetDispatcher(Node):
                     st.status = 'WAITING_LOCK'
                     st.wait_start_t = time.time()
                     self.get_logger().info(f'  [{st.ns}] WAITING lock on {nxt} (held by {owner})')
-                elif st.wait_start_t is not None and (time.time() - st.wait_start_t) > 2.5:
+                elif st.wait_start_t is not None and (time.time() - st.wait_start_t) > self.deadlock_timeout:
                     # Phat hien Deadlock: tim o trong hop le (tuan thu lan 1 chieu neu directed=True)
                     c, r = st.current_cell
                     cands = grid_neighbors(c, r, directed=self.directed)
@@ -713,7 +767,10 @@ class CentralFleetDispatcher(Node):
         if not self.wait_ready():
             return
         self.mission_start_t = time.time()
-        mode_str = 'DIRECT (Rotate->Straight)' if self.direct else 'MPPI (FollowPath)'
+        mode_str = (
+            'DIRECT+tb4_localizer (V4)' if (self.direct and self.pose_source == 'localizer')
+            else ('DIRECT (Rotate->Straight)' if self.direct else 'MPPI (FollowPath)')
+        )
         self.get_logger().info(f'=== START CENTRAL DISPATCHER [{mode_str}] ({len(self.pending_tasks)} tasks, {len(self.robots)} robots) ===')
         try:
             while rclpy.ok():
@@ -741,7 +798,7 @@ class CentralFleetDispatcher(Node):
             log_dir = os.path.expanduser('~/New_Era/ROS2-Learning/logs')
             os.makedirs(log_dir, exist_ok=True)
             ts = datetime.now().strftime('%Y%m%d_%H%M%S')
-            tag = 'direct' if self.direct else 'mppi'
+            tag = ('v4loc' if self.pose_source == 'localizer' else 'direct') if self.direct else 'mppi'
             csv_path = os.path.join(log_dir, f'fleet_dispatcher_{tag}_{ts}.csv')
             fields = ['timestamp', 'robot_ns', 'mode', 'task_id', 'status', 'd_grid_m', 't_est_s',
                       't_actual_s', 'delta_t_s', 'wait_lock_s', 'cte_mean_m', 'scan_lat_max_ms']
@@ -760,6 +817,12 @@ def main():
     p.add_argument('--no-ramp', action='store_true', help='Tat velocity ramp de doi chung A/B voi ban Day 05')
     p.add_argument('--max-w', type=float, default=0.35, help='Toc do xoay toi da (rad/s, mac dinh 0.35 chong truot gach bong)')
     p.add_argument('--service-time', type=float, default=2.0, help='Thoi gian dung thao tac nhan/tra hang (s, mac dinh 2.0s)')
+    p.add_argument('--pose-source', type=str, choices=['tf', 'localizer'], default='tf',
+                   help='Nguon pose: tf (AMCL/SLAM, V3) hoac localizer (tb4_localizer /<ns>/pose, V4)')
+    p.add_argument('--deadlock-timeout', type=float, default=2.5,
+                   help='Nguong cho khoa truoc khi Step-Aside (s; 2.5s cho 2 chieu, khuyen nghi 15s cho 1 chieu)')
+    p.add_argument('--early-release', type=float, default=0.0,
+                   help='Nha khoa o cu som khi da roi tam >= gia tri nay (m; 0.0=tat, khuyen nghi 0.70m)')
     p.add_argument('--dry-run', action='store_true', help='Mo phong logic lap lich & khoa nut khong can robot')
     p.add_argument('--v-nom', type=float, default=0.22)
     args = p.parse_args()
@@ -793,7 +856,9 @@ def main():
     node = CentralFleetDispatcher(
         robots, DEFAULT_TASKS, v_nom=args.v_nom, dry_run=args.dry_run,
         direct=args.direct, directed=args.directed, use_ramp=(not args.no_ramp),
-        max_w=args.max_w, service_time=args.service_time
+        max_w=args.max_w, service_time=args.service_time,
+        pose_source=args.pose_source, deadlock_timeout=args.deadlock_timeout,
+        early_release_m=args.early_release
     )
     try:
         node.run()

@@ -262,6 +262,77 @@ source $HOME/New_Era/ROS2-Learning/ros2_ws/install/setup.bash
 
 
 ================================================================================
+KỊCH BẢN 6 (DAY 05) — ĐIỀU PHỐI TRUNG TÂM LƯỚI 2 CHIỀU 3x4 (V1 MPPI / V2 DIRECT)
+================================================================================
+Bản đồ: maps/kltn_arena_draft_map.yaml (bước lưới 1.20 m = 2 gạch 60x60 cm).
+Ghi chú: Mã nguồn mốc gốc Day 05 được lưu ở git tag `backup-day05-pre-drift-fix`.
+
+[Tab 1] Bridge Zenoh cho 3 robot:
+  export CYCLONEDDS_URI="file://$HOME/New_Era/ROS2-Learning/config/cyclonedds_multi.xml"
+  tb robot1 robot2 robot3
+
+[Tab 2, 3, 4] AMCL mặc định (thay robot1 -> robot2, robot3):
+  export CYCLONEDDS_URI="file://$HOME/New_Era/ROS2-Learning/config/cyclonedds_multi.xml"
+  stty intr ^\\ && ros2 launch turtlebot4_navigation localization.launch.py \
+    namespace:=/robot1 map:=$HOME/New_Era/ROS2-Learning/maps/kltn_arena_draft_map.yaml
+
+[Tab 5a] Khởi tạo pose 3 robot (bỏ --auto-spin nếu đã đặt chuẩn hướng -Y):
+  export CYCLONEDDS_URI="file://$HOME/New_Era/ROS2-Learning/config/cyclonedds_multi.xml"
+  python3 $HOME/New_Era/ROS2-Learning/scripts/init_pose.py --ns /robot1 --x -11.60 --y -15.80 --yaw -1.5708 --auto-spin &
+  python3 $HOME/New_Era/ROS2-Learning/scripts/init_pose.py --ns /robot2 --x -10.40 --y -15.80 --yaw -1.5708 --auto-spin &
+  python3 $HOME/New_Era/ROS2-Learning/scripts/init_pose.py --ns /robot3 --x  -9.20 --y -15.80 --yaw -1.5708 --auto-spin &
+  wait
+
+[Tab 5b] Chạy điều phối Day 05 (lưới 2 chiều 3x4):
+  - Chế độ V2 (--direct, không cần Nav2):
+      python3 $HOME/New_Era/ROS2-Learning/scripts/central_dispatcher.py --direct --no-ramp --service-time 0.0
+  - Chế độ V1 (MPPI FollowPath, cần bật thêm nav2_robot.launch.py cho 3 robot):
+      python3 $HOME/New_Era/ROS2-Learning/scripts/central_dispatcher.py --service-time 0.0
+
+
+================================================================================
+KỊCH BẢN 7 (DAY 06) — BẢN V3: LƯỚI 1 CHIỀU 4x4 + AMCL TINH CHỈNH + 2 THÙNG MỐC
+================================================================================
+Bản đồ: maps/kltn_arena_boxes.yaml | Lưới: config/grid_kltn_boxes_4x4.yaml.
+
+[Tab 1] Bridge Zenoh:
+  export CYCLONEDDS_URI="file://$HOME/New_Era/ROS2-Learning/config/cyclonedds_multi.xml"
+  tb robot1 robot2 robot3
+
+[Tab 2, 3, 4] AMCL tinh chỉnh (amcl_kltn.yaml — thay robot1 -> robot2, robot3):
+  export CYCLONEDDS_URI="file://$HOME/New_Era/ROS2-Learning/config/cyclonedds_multi.xml"
+  stty intr ^\\ && ros2 launch turtlebot4_navigation localization.launch.py \
+    namespace:=/robot1 \
+    map:=$HOME/New_Era/ROS2-Learning/maps/kltn_arena_boxes.yaml \
+    params:=$HOME/New_Era/ROS2-Learning/config/amcl_kltn.yaml
+
+[Tab 5] Khởi tạo pose + Chạy kịch bản V3 + Thống kê (script 1 dòng):
+  ~/New_Era/ROS2-Learning/scripts/run_v3_init.sh
+  ~/New_Era/ROS2-Learning/scripts/run_v3_fleet.sh
+  ~/New_Era/ROS2-Learning/scripts/stats_v3.sh
+
+
+================================================================================
+KỊCH BẢN 8 (DAY 07) — BẢN V4: tb4_localizer (ANCHOR EKF + ICP) + TỐI ƯU KHÓA NÚT
+================================================================================
+Yêu cầu: đã build package tb4_localizer tại ~/localizer_ws (từ longnp54/localizer-tool).
+Bản đồ mặc định: maps/kltn_arena_v4.yaml (có thể đổi bằng MAP_YAML=...).
+
+[Tab 1] Bridge Zenoh:
+  export CYCLONEDDS_URI="file://$HOME/New_Era/ROS2-Learning/config/cyclonedds_multi.xml"
+  tb robot1 robot2 robot3
+
+[Tab 2] Bật đồng thời 3 node tb4_localizer (mặc định dùng tham số gốc của localizer):
+  ~/New_Era/ROS2-Learning/scripts/run_v4_localizers.sh
+  # Ghi chú: thêm --with-init nếu muốn cấp sẵn initial_pose R1/R2/R3;
+  # hoặc truyền MAP_YAML=$HOME/New_Era/ROS2-Learning/maps/kltn_arena_boxes.yaml để chạy lại map Day 06.
+
+[Tab 3] Chạy điều phối V4 (--pose-source localizer --deadlock-timeout 15.0 --early-release 0.70):
+  ~/New_Era/ROS2-Learning/scripts/run_v4_fleet.sh
+  ~/New_Era/ROS2-Learning/scripts/stats_v3.sh --all-today
+
+
+================================================================================
 PHỤ LỤC — LỆNH CHẨN ĐOÁN NHANH KHI GẶP SỰ CỐ
 ================================================================================
 1. Kiểm tra kết nối TCP cổng 7447 của Zenoh:
