@@ -169,6 +169,14 @@
     font-family: var(--font-sans); font-size: 11px; font-weight: 500; padding: 1px 4px; border-radius: 4px;
   }
   .link-toggle:hover { color: var(--text); background: var(--surface); }
+  .robot-chips { display: flex; gap: 4px; }
+  .rchip {
+    flex: 1; height: 22px; border-radius: 4px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--panel-inset); color: var(--dim);
+    font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+  }
+  .rchip:hover { color: var(--text); border-color: var(--border-hi); }
+  .rchip.on { background: var(--surface-hover); color: var(--text); border-color: var(--border-hi); }
 
   .btn-row { display: flex; gap: 6px; }
   .btn {
@@ -421,7 +429,14 @@
 
         <div class="sec-lbl">
           <span id="rosterTitle">Robot (3)</span>
-          <button class="link-toggle" id="btnRosterToggle" onclick="toggleRosterCount()">Mở rộng 5 xe</button>
+          <span style="font-size:10.5px;">Chọn xe tham gia</span>
+        </div>
+        <div class="robot-chips" id="robotChips">
+          <button class="rchip on" data-r="robot1" onclick="toggleRobotSelection('robot1')">R1</button>
+          <button class="rchip on" data-r="robot2" onclick="toggleRobotSelection('robot2')">R2</button>
+          <button class="rchip on" data-r="robot3" onclick="toggleRobotSelection('robot3')">R3</button>
+          <button class="rchip" data-r="robot4" onclick="toggleRobotSelection('robot4')">R4</button>
+          <button class="rchip" data-r="robot5" onclick="toggleRobotSelection('robot5')">R5</button>
         </div>
         <div class="robot-list" id="robotList"></div>
 
@@ -657,15 +672,28 @@ function toggleLocalizers() {
 function startSimDryRun() { postApi('/api/sim/start', {}); }
 function startRealFleet() { postApi('/api/fleet/start', {}); }
 
-async function toggleRosterCount() {
-  const nextCnt = ROBOTS.length === 3 ? 5 : 3;
-  const d = await postApi('/api/fleet/roster', { count: nextCnt });
+async function toggleRobotSelection(r) {
+  const next = ROBOTS.includes(r)
+    ? ROBOTS.filter(x => x !== r)
+    : ALL_ROBOTS.filter(x => ROBOTS.includes(x) || x === r);
+  if (!next.length) {
+    toast('Cần chọn ít nhất 1 robot');
+    return;
+  }
+  const d = await postApi('/api/fleet/roster', { robots: next });
   if (d.ok && d.active_robots) {
     ROBOTS = d.active_robots;
-    document.getElementById('rosterTitle').textContent = `Robot (${ROBOTS.length})`;
-    document.getElementById('btnRosterToggle').textContent = ROBOTS.length === 3 ? 'Mở rộng 5 xe' : 'Thu gọn 3 xe';
+    if (app.selectedRobot && !ROBOTS.includes(app.selectedRobot)) selectRobot(null);
+    syncRosterChips();
     renderAllPanels();
   }
+}
+
+function syncRosterChips() {
+  document.getElementById('rosterTitle').textContent = `Robot (${ROBOTS.length})`;
+  document.querySelectorAll('#robotChips .rchip').forEach(btn => {
+    btn.classList.toggle('on', ROBOTS.includes(btn.dataset.r));
+  });
 }
 
 async function loadMapList() {

@@ -890,10 +890,23 @@ def make_handler(store: FleetStateStore, ctrl: ProcessController):
                 )
                 self._send_json({'ok': ok, 'msg': msg})
             elif path == '/api/fleet/roster':
-                cnt = int(body.get('count', 3))
-                with store.lock:
-                    store.active_robots = ROBOTS[:5] if cnt >= 5 else ROBOTS[:3]
-                self._send_json({'ok': True, 'active_robots': store.active_robots, 'msg': f'Che do {len(store.active_robots)} xe'})
+                req_list = body.get('robots')
+                if isinstance(req_list, list):
+                    valid = [r for r in ROBOTS if r in req_list]
+                    if not valid:
+                        self._send_json({'ok': False, 'msg': 'Can chon it nhat 1 robot!'})
+                        return
+                    with store.lock:
+                        store.active_robots = valid
+                else:
+                    cnt = int(body.get('count', 3))
+                    with store.lock:
+                        store.active_robots = ROBOTS[:5] if cnt >= 5 else ROBOTS[:3]
+                self._send_json({
+                    'ok': True,
+                    'active_robots': store.active_robots,
+                    'msg': 'Da chon: ' + ', '.join(r.replace('robot', 'R') for r in store.active_robots),
+                })
             elif path == '/api/clear_trails':
                 with store.lock:
                     for st in store.robots.values():
