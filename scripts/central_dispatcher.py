@@ -14,6 +14,7 @@ import argparse
 import csv
 import math
 import os
+import signal
 import time
 import yaml
 from collections import deque
@@ -751,38 +752,92 @@ class CentralFleetDispatcher(Node):
                 if self.direct:
                     self._pub_cmd(st.ns, 0.0, 0.0)
                 owner_st = self.robots.get(owner)
+                woke_chain = False
                 if owner_st is not None and owner_st.status == 'DONE':
-                    # Robot chu nut da ve HOME (DONE) nhung chan duong 1 chieu -> goi day nhuong 1 buoc roi quay lai HOME
-                    oc, orow = owner_st.current_cell
-                    for cand in grid_neighbors(oc, orow, directed=self.directed):
-                        if cand not in self.cell_owner:
-                            self.get_logger().info(
-                                f'  [{owner}] YIELD FROM HOME {owner_st.current_cell} -> {cand} (for {st.ns})'
-                            )
-                            owner_st.status = 'IDLE'
-                            owner_st.returning_home = True
-                            owner_st.path = [cand] + bfs_grid(cand, owner_st.home_cell, set(), directed=self.directed)[1:]
-                            self._send_edge(owner_st, owner_st.path.pop(0))
-                            break
+                    woke_chain = self._try_wake_done_chain(owner, st.ns, {st.ns})
+
+                # Duong du phong (Backup Detour): neu khong co duong 1 chieu tranh vat can
+                # va xe phia truoc chua nhuong ngay (hoac da cho lau), tim duong vong qua o TRONG
+                if not woke_chain and self.directed and (
+                    (owner_st is not None and owner_st.status == 'DONE')
+                    or (st.wait_start_t is not None and (time.time() - st.wait_start_t) > max(4.0, self.deadlock_timeout * 0.5))
+                ):
+                    backup = bfs_grid(st.current_cell, target_cell, blocked=others, directed=False)
+                    if backup and len(backup) >= 2 and backup[1] not in self.cell_owner:
+                        self.get_logger().warn(
+                            f'  [{st.ns}] BACKUP DETOUR {st.current_cell} -> {backup[1]} (avoiding {nxt} held by {owner})'
+                        )
+                        if st.wait_start_t is not None:
+                            st.wait_total_s += time.time() - st.wait_start_t
+                            st.wait_start_t = None
+                        self._send_edge(st, backup[1])
+                        return
+
                 if st.status != 'WAITING_LOCK':
                     st.status = 'WAITING_LOCK'
                     st.wait_start_t = time.time()
                     self.get_logger().info(f'  [{st.ns}] WAITING lock on {nxt} (held by {owner})')
                 elif st.wait_start_t is not None and (time.time() - st.wait_start_t) > self.deadlock_timeout:
-                    # Phat hien Deadlock: tim o trong hop le (tuan thu lan 1 chieu neu directed=True)
+                    # Phat hien Deadlock: uu tien o trong theo lan 1 chieu; neu het thi dung o trong du phong (directed=False)
                     c, r = st.current_cell
-                    cands = grid_neighbors(c, r, directed=self.directed)
-                    if not cands:
-                        cands = grid_neighbors(c, r, directed=False)
-                    for cand in cands:
-                        if cand not in self.cell_owner:
-                            self.get_logger().warn(
-                                f'  [{st.ns}] DEADLOCK BREAKER: stepping aside {st.current_cell} -> {cand} to yield!'
-                            )
-                            st.wait_total_s += time.time() - st.wait_start_t
-                            st.wait_start_t = None
-                            self._send_edge(st, cand)
-                            break
+                    free_cands = [
+                        cand for cand in grid_neighbors(c, r, directed=self.directed)
+                        if cand not in self.cell_owner
+                    ]
+                    if not free_cands:
+                        free_cands = [
+                            cand for cand in grid_neighbors(c, r, directed=False)
+                            if cand not in self.cell_owner
+                        ]
+                    if free_cands:
+                        cand = free_cands[0]
+                        self.get_logger().warn(
+                            f'  [{st.ns}] DEADLOCK BREAKER: stepping aside {st.current_cell} -> {cand} to yield!'
+                        )
+                        st.wait_total_s += time.time() - st.wait_start_t
+                        st.wait_start_t = None
+                        self._send_edge(st, cand)
+
+    def _try_wake_done_chain(self, blocker_ns: str, requester_ns: str, visited: set) -> bool:
+        """Goi day chuoi robot da DONE dang chan lan 1 chieu (uu tien duoi chuoi nhich truoc)."""
+        if blocker_ns in visited:
+            return False
+        visited.add(blocker_ns)
+        bst = self.robots.get(blocker_ns)
+        if bst is None or bst.status != 'DONE':
+            return False
+        bc, br = bst.current_cell
+        cands = grid_neighbors(bc, br, directed=self.directed)
+        # 1) Uu tien o trong hop le theo dung lan 1 chieu
+        for cand in cands:
+            if cand not in self.cell_owner:
+                self.get_logger().info(
+                    f'  [{blocker_ns}] YIELD FROM HOME {bst.current_cell} -> {cand} (for {requester_ns})'
+                )
+                bst.status = 'IDLE'
+                bst.returning_home = True
+                bst.task_waypoints = [bst.home_cell]
+                self._send_edge(bst, cand)
+                return True
+        # 2) Neu o tiep theo cung bi 1 xe DONE khac giu (vd: R4 bi R3 chan), goi day xe phia truoc
+        for cand in cands:
+            next_owner = self.cell_owner.get(cand)
+            if next_owner and next_owner != requester_ns:
+                if self._try_wake_done_chain(next_owner, blocker_ns, visited):
+                    return True
+        # 3) Duong du phong (Backup Yield): nhuong sang o trong lan can (co khoa mutex chong va cham)
+        if self.directed:
+            for cand in grid_neighbors(bc, br, directed=False):
+                if cand not in self.cell_owner:
+                    self.get_logger().warn(
+                        f'  [{blocker_ns}] BACKUP YIELD FROM HOME {bst.current_cell} -> {cand} (for {requester_ns})'
+                    )
+                    bst.status = 'IDLE'
+                    bst.returning_home = True
+                    bst.task_waypoints = [bst.home_cell]
+                    self._send_edge(bst, cand)
+                    return True
+        return False
 
     def run(self):
         if not self.wait_ready():
@@ -837,6 +892,28 @@ class CentralFleetDispatcher(Node):
                     time.sleep(0.03)
         finally:
             self.stop_all()
+            if not self.dry_run and (self.completed_logs or traj_samples):
+                log_dir = os.path.expanduser('~/New_Era/ROS2-Learning/logs')
+                os.makedirs(log_dir, exist_ok=True)
+                ts = datetime.now().strftime('%Y%m%d_%H%M%S')
+                tag = ('v4loc' if self.pose_source == 'localizer' else 'direct') if self.direct else 'mppi'
+                if self.completed_logs:
+                    csv_path = os.path.join(log_dir, f'fleet_dispatcher_{tag}_{ts}.csv')
+                    fields = ['timestamp', 'robot_ns', 'mode', 'task_id', 'status', 'd_grid_m', 't_est_s',
+                              't_actual_s', 'delta_t_s', 'wait_lock_s', 'cte_mean_m', 'scan_lat_max_ms']
+                    with open(csv_path, 'w', newline='') as f:
+                        w = csv.DictWriter(f, fieldnames=fields)
+                        w.writeheader()
+                        w.writerows(self.completed_logs)
+                    self.get_logger().info(f'Saved fleet CSV: {csv_path}')
+                if traj_samples:
+                    traj_path = os.path.join(log_dir, f'fleet_traj_{tag}_{ts}.csv')
+                    tfields = ['t_rel_s', 'robot_ns', 'x', 'y', 'yaw', 'v_lin', 'w_ang', 'state', 'task_id']
+                    with open(traj_path, 'w', newline='') as f:
+                        w = csv.DictWriter(f, fieldnames=tfields)
+                        w.writeheader()
+                        w.writerows(traj_samples)
+                    self.get_logger().info(f'Saved 10Hz trajectory CSV: {traj_path} ({len(traj_samples)} rows)')
 
         makespan = time.time() - self.mission_start_t
         ok_cnt = sum(1 for r in self.completed_logs if r['status'] == 'OK')
@@ -845,28 +922,6 @@ class CentralFleetDispatcher(Node):
             f'=== FLEET MISSION COMPLETE [{mode_str}]: {ok_cnt}/{len(self.completed_logs)} OK | '
             f'Makespan = {makespan:.1f} s | Throughput = {tput:.2f} tasks/min ==='
         )
-
-        if not self.dry_run:
-            log_dir = os.path.expanduser('~/New_Era/ROS2-Learning/logs')
-            os.makedirs(log_dir, exist_ok=True)
-            ts = datetime.now().strftime('%Y%m%d_%H%M%S')
-            tag = ('v4loc' if self.pose_source == 'localizer' else 'direct') if self.direct else 'mppi'
-            csv_path = os.path.join(log_dir, f'fleet_dispatcher_{tag}_{ts}.csv')
-            fields = ['timestamp', 'robot_ns', 'mode', 'task_id', 'status', 'd_grid_m', 't_est_s',
-                      't_actual_s', 'delta_t_s', 'wait_lock_s', 'cte_mean_m', 'scan_lat_max_ms']
-            with open(csv_path, 'w', newline='') as f:
-                w = csv.DictWriter(f, fieldnames=fields)
-                w.writeheader()
-                w.writerows(self.completed_logs)
-            self.get_logger().info(f'Saved fleet CSV: {csv_path}')
-            if traj_samples:
-                traj_path = os.path.join(log_dir, f'fleet_traj_{tag}_{ts}.csv')
-                tfields = ['t_rel_s', 'robot_ns', 'x', 'y', 'yaw', 'v_lin', 'w_ang', 'state', 'task_id']
-                with open(traj_path, 'w', newline='') as f:
-                    w = csv.DictWriter(f, fieldnames=tfields)
-                    w.writeheader()
-                    w.writerows(traj_samples)
-                self.get_logger().info(f'Saved 10Hz trajectory CSV: {traj_path} ({len(traj_samples)} rows)')
 
 
 def main():
@@ -937,8 +992,14 @@ def main():
         deadlock_timeout=args.deadlock_timeout,
         early_release_m=args.early_release
     )
+    def _on_sigterm(_signum, _frame):
+        raise KeyboardInterrupt()
+
+    signal.signal(signal.SIGTERM, _on_sigterm)
     try:
         node.run()
+    except KeyboardInterrupt:
+        pass
     finally:
         node.destroy_node()
         rclpy.shutdown()
