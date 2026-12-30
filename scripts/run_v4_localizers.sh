@@ -30,7 +30,7 @@ declare -A RANGE_CORR=(
   [robot1]="[0.0, 0.99801, -0.009510]"  # Day 08 Formex (khop mentor robots.yaml trong 1.5 cm @ 5m)
   [robot2]="[0.0, 1.00040, -0.000316]"  # Day 08 Formex (khop mentor robots.yaml trong 0.5 cm @ 5m)
   [robot3]="[0.0, 1.00608, -0.009683]"  # Day 08 Formex (khop mentor robots.yaml trong 0.2 cm @ 5m)
-  [robot4]="[0.0, 1.00000,  0.000000]"  # Chua do (ke ca trong robots.yaml cua mentor)
+  [robot4]="[0.0, 0.99553,  0.000005]"  # Day 08 auto-map kltn_arena_v4_r2 (on-wall 99.2% @ 501 beams; raw [0,1,0] da dat 98.6%)
   [robot5]="[0.0, 0.98160, -0.009620]"  # Cap nhat tu robots.yaml cua mentor (commit 67c43bf)
 )
 declare -A INIT_POSE=(
