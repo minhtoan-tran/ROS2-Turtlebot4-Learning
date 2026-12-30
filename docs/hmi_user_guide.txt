@@ -1,0 +1,83 @@
+================================================================================
+HUONG DAN SU DUNG UNG DUNG DIEU PHOI DOI XE AMR (V4 FLEET HMI)
+================================================================================
+Cap nhat: 2026-12-30 | He thong: ROS 2 Jazzy + TurtleBot 4 Standard + tb4_localizer
+
+1. CAI DAT & KHOI CHAY TREN BAT KY MAY NAO
+--------------------------------------------------------------------------------
+A. Tren Ubuntu / Linux (dung ca robot that lan mo phong/phat lai):
+   - Cai shortcut vao menu ung dung (chi lam 1 lan sau khi git clone):
+       ./hmi/install_desktop_app.sh
+   - Mo ung dung:
+       + Cach 1: Bam phim Super (Windows) -> go "AMR Fleet Manager" -> Enter.
+       + Cach 2: Chay lenh ./hmi/launch_desktop_app.sh
+   - Ung dung tu bat backend, tu source ROS 2 (neu may co cai), va mo cua so
+     Desktop App doc lap khong thanh dia chi.
+
+B. Tren Windows (xem ban do, Phat lai 1x va thong ke CSV - khong can ROS 2):
+   - Cai Python 3 + thu vien: pip install pillow pyyaml numpy
+   - Nhap dup vao file: hmi\launch_desktop_app.bat
+
+C. Xem chung nhieu nguoi trong cung Wi-Fi / LAN phong lab:
+   - Khi may tram ROS 2 da chay app, cac may tinh / dien thoai khac cung mang
+     mo trinh duyet truy cap: http://<IP-may-tram>:8080
+   - Co the bam "Install App" tren thanh dia chi Chrome/Edge de ghim thanh app.
+
+
+2. TONG QUAN BO CUC GIAO DIEN (ISA-101, KEO THA DO RONG)
+--------------------------------------------------------------------------------
+- Co the keo duong vien doc (ben phai khung Doi xe) va duong vien ngang (phia
+  tren khung Log/Nhiem vu) de dieu chinh do rong/chieu cao; nhap dup de dat lai.
+
+- Thanh tren cung (Top Bar):
+    + Trang thai he thong (Cho lenh / San sang / Dang van hanh / Dang phat lai).
+    + 3 chi so KPI: Robot hoat dong (X/Y), Nang suat (task/gio), Cho TB & CTE.
+    + Nut chuyen giao dien "Sang / Toi" (doi tuc thi ca giao dien lan nen ban do).
+    + Nut do "Dung khan cap": Ngat dispatcher ngay lap tuc va gui lenh van toc = 0
+      (TwistStamped) toi toan bo cac robot.
+
+- Thanh ben trai (Doi xe - thu gon & keo rong duoc):
+    + Khung "He thong":
+        * Zenoh tb (X/Y) [Bat / Tat]: Bat/tat cau ket noi Zenoh toi doi xe.
+        * V4 Localizer [Bat / Tat]: Bat/tat cac node tb4_localizer voi he so
+          range_correction da hieu chinh theo ban do dang chon.
+        * Dropdown chon ban do (mac dinh kltn_arena_v4_r2.yaml) + nut "+ Tai map"
+          (chon cung luc 1 file .yaml va 1 file .pgm/.png de nap map moi).
+        * Nut "Mo phong": Chay kiem thu logic lap lich & khoa nut (dry-run).
+        * Nut "Khoi dong": Trien khai dieu phoi len doi xe that (can bat V4 Localizer).
+    + Danh sach "Robot (3)" + nut "Mo rong 5 xe / Thu gon 3 xe":
+        * Hien thi ma xe, badge trang thai (OFFLINE / READY / RUN / TURN /
+          YIELD / DWELL / ERR), thanh pin, van toc that tu /odom (m/s hoac rad/s)
+          va ma nhiem vu (T1..T6 / Home).
+        * Bam vao the robot de can giua ban do vao xe do va mo khung "Dieu khien
+          /robotX" (XY, Yaw, v/w, on-wall %, eps, gated, Soi LiDAR, Bat/Tat tb).
+
+- Ban do trung tam (Main Tactical Map):
+    + Cuon chuot de Zoom, keo chuot trai de Pan, bam "Can giua" de ve toan canh.
+    + 3 lop hien thi (goc tren trai): Lan duong, Nut khoa, Vung un tac.
+    + Thanh "Phat lai" (goc tren phai - Real-to-Sim):
+        * Chon file CSV -> chon toc do 1x (toc do that 0.22 m/s) hoac 2x/4x/8x
+          -> bam "Phat" va keo thanh truot de tua.
+        * File co tien to [10Hz] phat lai "Du lieu that 10Hz" (tu pose + odom that);
+          file CSV tong ket cu chay "Mo phong dong hoc" co khoa mutex chong va cham.
+
+- Ngan keo ben duoi (thu gon & keo cao duoc):
+    + Tab "Log": Loc Tat ca / INFO / WARN / CRIT; loi CRIT co nut "Ack".
+    + Tab "Nhiem vu": Bang chi tiet tung task cua file CSV dang chon.
+
+
+3. QUY TRINH VAN HANH 5 BUOC TREN ROBOT THAT & THEM ROBOT 4, 5
+--------------------------------------------------------------------------------
+Buoc 1: Dat 3 xe (/robot1, /robot2, /robot3) vao R1, R2, R3 theo anh
+        assets/kltn_v4_r2_setup_guide.png (mui xe huong thang len cua ra vao).
+Buoc 2: Mo "AMR Fleet Manager" -> bam "Bat" dong Zenoh tb (doi hien 3/3).
+Buoc 3: Bam "Bat" dong V4 Localizer -> doi ~2 giay, bam tung the robot kiem tra
+        on-wall > 85%, eps < 4 cm, gated = 0 (hoac bam "Soi LiDAR" doi chieu).
+Buoc 4: Bam "Khoi dong" de doi xe chay 6 task. Ca file CSV tong ket lan file
+        quy dao that 10Hz (logs/fleet_traj_v4loc_*.csv) se tu dong duoc ghi lai.
+Buoc 5: Can dung khan bam "Dung khan cap". Xong buoi: tat V4 Localizer -> tat tb.
+
+* Bo sung thong so hieu chinh range_correction cho /robot4 va /robot5:
+  Mo file scripts/run_v4_localizers.sh (dong 28-35) va dien [0.0, b, c] vao
+  RANGE_CORR[robot4] va RANGE_CORR[robot5], sau do bam "Mo rong 5 xe" tren app.
+================================================================================

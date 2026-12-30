@@ -5,23 +5,46 @@
 #   ~/New_Era/ROS2-Learning/scripts/run_v4_localizers.sh --with-init # Truyen san initial_pose R1, R2, R3 (du phong)
 set -euo pipefail
 
+export ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-0}"
+export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
 export CYCLONEDDS_URI="file://$HOME/New_Era/ROS2-Learning/config/cyclonedds_multi.xml"
 set +u
 source /opt/ros/jazzy/setup.bash
 source "$HOME/localizer_ws/install/setup.bash"
 set -u
 
-MAP_YAML="${MAP_YAML:-$HOME/New_Era/ROS2-Learning/maps/kltn_arena_v4.yaml}"
+MAP_YAML="${MAP_YAML:-$HOME/New_Era/ROS2-Learning/maps/kltn_arena_v4_r2.yaml}"
 PARAMS_YAML="${PARAMS_YAML:-}"
+ROBOTS="${ROBOTS:-robot1 robot2 robot3}"
+LOG_FILE="${LOG_FILE:-$HOME/New_Era/ROS2-Learning/logs/live_v4_localizers.log}"
 WITH_INIT=0
 if [[ "${1:-}" == "--with-init" ]]; then
   WITH_INIT=1
 fi
 
+mkdir -p "$(dirname "$LOG_FILE")"
+exec > >(tee "$LOG_FILE") 2>&1
+
+# range_correction = [0.0, b, c] do thuc te ngay Day 08
+declare -A RANGE_CORR=(
+  [robot1]="[0.0, 0.99801, -0.009510]"
+  [robot2]="[0.0, 1.00040, -0.000316]"
+  [robot3]="[0.0, 1.00608, -0.009683]"
+  [robot4]="[0.0, 1.00000,  0.000000]"  
+  [robot5]="[0.0, 1.00000,  0.000000]"  
+)
+declare -A INIT_POSE=(
+  [robot1]="[-0.762, -0.453, 1.8126]"
+  [robot2]="[-0.063, -0.280, 1.8126]"
+  [robot3]="[ 2.316,  0.306, 1.8126]"
+  [robot4]="[ 2.782,  0.421, 1.8126]"
+  [robot5]="[-1.265,  1.586, 1.8126]"
+)
+
 PIDS=()
 cleanup() {
   trap - INT TERM EXIT
-  echo "[V4] Dang dung ca 3 node tb4_localizer..."
+  echo "[V4] Dang dung cac node tb4_localizer..."
   for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done
   wait 2>/dev/null || true
 }
@@ -29,12 +52,13 @@ trap cleanup INT TERM EXIT
 
 launch_one() {
   local ns="$1"
-  local init_arg="$2"
-  local extra=()
+  local rc="${RANGE_CORR[$ns]:-[0.0, 1.0, 0.0]}"
+  local init_arg="${INIT_POSE[$ns]:-}"
+  local extra=("range_correction:=$rc")
   if [[ -n "$PARAMS_YAML" ]]; then
     extra+=("params:=$PARAMS_YAML")
   fi
-  if [[ "$WITH_INIT" -eq 1 ]]; then
+  if [[ "$WITH_INIT" -eq 1 && -n "$init_arg" ]]; then
     extra+=("initial_pose:=$init_arg")
   fi
   ros2 launch tb4_localizer localizer.launch.py \
@@ -42,9 +66,10 @@ launch_one() {
   PIDS+=("$!")
 }
 
-echo "[V4] Khoi chay 3 node tb4_localizer | map=$MAP_YAML | params=${PARAMS_YAML:-DEFAULT_MENTOR} (with_init=$WITH_INIT)"
-launch_one robot1 "[-1.609,  1.228, 0.7349]"
-launch_one robot2 "[-1.072,  0.635, 0.7349]"
-launch_one robot3 "[ 0.557, -1.168, 0.7349]"
+echo "[V4] Khoi chay tb4_localizer ($ROBOTS) | map=$MAP_YAML | params=${PARAMS_YAML:-DEFAULT_MENTOR} (with_init=$WITH_INIT)"
+echo "[V4] Live log: $LOG_FILE"
+for ns in $ROBOTS; do
+  launch_one "$ns"
+done
 
 wait

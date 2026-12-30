@@ -12,6 +12,7 @@ log/
 *.bag
 *.posegraph
 *.data
+logs/live_*.log
 
 # Python
 __pycache__/

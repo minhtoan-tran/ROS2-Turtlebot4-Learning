@@ -159,6 +159,8 @@ class RobotState:
     pose_rx_t: float = 0.0
     tf_map_odom: Optional[Tuple[float, float, float]] = None
     odom_pose: Optional[Tuple[float, float, float]] = None
+    odom_vx: float = 0.0
+    odom_wz: float = 0.0
     front_blocked: bool = False
     last_vx: float = 0.0
     last_wz: float = 0.0
@@ -241,14 +243,15 @@ class CentralFleetDispatcher(Node):
                     )
                 if direct:
                     self.cmd_pubs[ns] = self.create_publisher(TwistStamped, f'{ns}/cmd_vel', 10)
+                    # Luon subscribe /odom de ghi van toc thuc (vx, wz) phuc vu Real-to-Sim replay 10 Hz
+                    self.create_subscription(
+                        Odometry, f'{ns}/odom',
+                        lambda msg, n=ns: self._on_odom(n, msg), qos_profile_sensor_data
+                    )
                     if pose_source != 'localizer':
                         self.create_subscription(
                             TFMessage, f'{ns}/tf',
                             lambda msg, n=ns: self._on_tf(n, msg), 20
-                        )
-                        self.create_subscription(
-                            Odometry, f'{ns}/odom',
-                            lambda msg, n=ns: self._on_odom(n, msg), qos_profile_sensor_data
                         )
                 else:
                     self.action_clients[ns] = ActionClient(self, FollowPath, f'{ns}/follow_path')
@@ -276,10 +279,13 @@ class CentralFleetDispatcher(Node):
 
     def _on_odom(self, ns: str, msg: Odometry):
         st = self.robots[ns]
-        p = msg.pose.pose.position
-        q = msg.pose.pose.orientation
-        st.odom_pose = (p.x, p.y, quat_to_yaw(q))
-        self._update_composed_pose(st)
+        st.odom_vx = float(msg.twist.twist.linear.x)
+        st.odom_wz = float(msg.twist.twist.angular.z)
+        if self.pose_source != 'localizer':
+            p = msg.pose.pose.position
+            q = msg.pose.pose.orientation
+            st.odom_pose = (p.x, p.y, quat_to_yaw(q))
+            self._update_composed_pose(st)
 
     def _on_localizer_pose(self, ns: str, msg: PoseWithCovarianceStamped):
         st = self.robots[ns]
@@ -772,13 +778,44 @@ class CentralFleetDispatcher(Node):
             else ('DIRECT (Rotate->Straight)' if self.direct else 'MPPI (FollowPath)')
         )
         self.get_logger().info(f'=== START CENTRAL DISPATCHER [{mode_str}] ({len(self.pending_tasks)} tasks, {len(self.robots)} robots) ===')
+        traj_samples = []
+        last_traj_t = 0.0
         try:
             while rclpy.ok():
                 if not self.dry_run:
                     rclpy.spin_once(self, timeout_sec=0.02)
+                now_t = time.time()
                 for st in self.robots.values():
                     if st.status != 'DONE':
                         self.step_robot(st)
+                if not self.dry_run and (now_t - last_traj_t) >= 0.10:
+                    last_traj_t = now_t
+                    t_rel = round(now_t - self.mission_start_t, 2)
+                    for st in self.robots.values():
+                        if st.pose_xy is None:
+                            continue
+                        if st.status == 'WAITING_LOCK':
+                            rstate = 'YIELD'
+                        elif st.status == 'SERVICE_DWELL':
+                            rstate = 'DWELL'
+                        elif st.status == 'ALIGN_HOME':
+                            rstate = 'TURN'
+                        elif st.status == 'MOVING':
+                            rstate = 'TURN' if st.direct_phase == 'ROTATE' else 'RUN'
+                        else:
+                            rstate = 'READY'
+                        tid = st.task_id if st.task_id else ('HOME' if st.returning_home else 'IDLE')
+                        traj_samples.append({
+                            't_rel_s': f'{t_rel:.2f}',
+                            'robot_ns': st.ns,
+                            'x': f'{st.pose_xy[0]:.3f}',
+                            'y': f'{st.pose_xy[1]:.3f}',
+                            'yaw': f'{st.pose_yaw:.4f}',
+                            'v_lin': f'{st.odom_vx:.3f}',
+                            'w_ang': f'{st.odom_wz:.3f}',
+                            'state': rstate,
+                            'task_id': tid,
+                        })
                 if all(st.status == 'DONE' for st in self.robots.values()):
                     break
                 if not self.dry_run:
@@ -807,6 +844,14 @@ class CentralFleetDispatcher(Node):
                 w.writeheader()
                 w.writerows(self.completed_logs)
             self.get_logger().info(f'Saved fleet CSV: {csv_path}')
+            if traj_samples:
+                traj_path = os.path.join(log_dir, f'fleet_traj_{tag}_{ts}.csv')
+                tfields = ['t_rel_s', 'robot_ns', 'x', 'y', 'yaw', 'v_lin', 'w_ang', 'state', 'task_id']
+                with open(traj_path, 'w', newline='') as f:
+                    w = csv.DictWriter(f, fieldnames=tfields)
+                    w.writeheader()
+                    w.writerows(traj_samples)
+                self.get_logger().info(f'Saved 10Hz trajectory CSV: {traj_path} ({len(traj_samples)} rows)')
 
 
 def main():

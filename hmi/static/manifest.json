@@ -1,0 +1,16 @@
+{
+  "name": "AMR Fleet Manager — V4",
+  "short_name": "AMR Fleet",
+  "description": "Multi-Robot Fleet Management & Real-to-Sim SCADA HMI (ROS 2 Jazzy)",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#111217",
+  "theme_color": "#181B1F",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

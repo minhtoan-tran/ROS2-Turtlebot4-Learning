@@ -20,10 +20,10 @@ Kho lưu trữ tài liệu kỹ thuật, cấu hình, mã nguồn và kết qu�
    → [`review/day06_v3_directed_fleet_review.md`](review/day06_v3_directed_fleet_review.md) *(2 thùng mốc so le, `amcl_kltn.yaml` 180 tia, velocity ramp, bíp nhận/trả hàng 2s, `CTE = 2.13 ± 0.11 cm` trên `258.8 m` & giải mã False-Positive Deadlock Breaker)*.
 6. **Hệ thống V4: Tích hợp & Đánh giá `tb4_localizer`, Đối sánh V1–V4 & Thẩm định Kiến trúc HMI:**  
    → [`review/day07_v4_localizer_evaluation.md`](review/day07_v4_localizer_evaluation.md) *(Anchor EKF + Cauchy ICP + Branch-and-Bound Global, `--early-release 0.70`, `--deadlock-timeout 15.0`, đối chứng thực nghiệm V3 vs. V4 & kiến trúc Web HMI an toàn)*.
-7. **Sổ tay chẩn đoán & xử lý lỗi thực tế:**  
-   → [`docs/troubleshooting_log.md`](docs/troubleshooting_log.md) *(19 lỗi thực tế đã gặp kèm lệnh kiểm tra và nguyên nhân gốc)*.
-8. **Sổ lệnh chạy rạch ròi theo từng kịch bản (Day 02 → Day 07):**  
-   → [`docs/command_playbooks.txt`](docs/command_playbooks.txt), [`docs/drift_reduction_playbook.txt`](docs/drift_reduction_playbook.txt) và tài liệu gốc tại [`docs/references.txt`](docs/references.txt).
+7. **Hệ thống V4 Calibrated & Ứng dụng Desktop App HMI (ISA-101):**  
+   → [`review/day08_v4_calibration_hmi.md`](review/day08_v4_calibration_hmi.md) *(đo hiệu chỉnh `range_correction` 6 mốc trên 3 xe, bản đồ chuẩn `kltn_arena_v4_r2`, thực nghiệm lặp lại `n = 6` — `36/36 OK`, `CTE = 1.62 ± 0.19 cm`, ghi quỹ đạo thật 10 Hz & đóng gói Desktop App đa nền tảng)*.
+8. **Hướng dẫn sử dụng App HMI, Sổ tay lỗi & Sổ lệnh chạy:**  
+   → [`docs/hmi_user_guide.txt`](docs/hmi_user_guide.txt), [`docs/troubleshooting_log.md`](docs/troubleshooting_log.md) *(19 lỗi thực tế)*, [`docs/command_playbooks.txt`](docs/command_playbooks.txt) và [`docs/references.txt`](docs/references.txt).
 
 > Các file trong thư mục `review/` được biên soạn theo cấu trúc từng Module kỹ thuật, kèm **Prompt mẫu tự học chuyên sâu** (trọng tâm cơ chế, giả định, điều kiện biên và mở rộng tài liệu gốc) cùng danh mục link tham khảo chính thức.
 
@@ -34,66 +34,36 @@ Kho lưu trữ tài liệu kỹ thuật, cấu hình, mã nguồn và kết qu�
 ```text
 ROS2-Learning/
 ├── README.md                                   # Tổng quan repo, thứ tự đọc tài liệu, quickstart & nhật ký theo ngày
-├── assets/                                     # Ảnh chụp kết quả thực hành theo giai đoạn (SLAM, AMCL, Nav2, 3-robot)
-│   ├── slam_map_saved.jpg                      # Giai đoạn 1 (SLAM): Lưu thành công lab_map từ /robot3/map
-│   ├── amcl_scan_aligned.jpg                   # Giai đoạn 2 (AMCL): RobotModel Ok, tia LaserScan khớp tường đen
-│   ├── nav2_active_ready.jpg                   # Giai đoạn 3 (Nav2): Localization + Navigation active, đủ Costmap
-│   ├── multi3_plan.png                         # Giai đoạn 4 (Multi-robot): Sơ đồ 3 tuyến song song (/robot1, /robot2, /robot3)
-│   ├── makerspace_draft_map.png                # Bản đồ nháp toàn khu Makerspace (13.40m x 27.85m, lưới tọa độ mét)
-│   ├── kltn_arena_draft_map.png                # Bản đồ vùng sàn thực nghiệm tập trung (~4.7–5.4m x 13.45m, bỏ phần tia lọt)
-│   ├── fleet_direct_trajectories.png           # Điều phối trung tâm 3 robot (--direct, phân khu R/P/C/D, 6/6 OK, 76.9s)
-│   ├── fleet_direct_run2_trajectories.png      # Quỹ đạo lượt 2 với 4 lần Deadlock Breaker step-aside (6/6 OK, CTE 1.9–4.9cm)
-│   ├── fleet_direct_run2.gif                   # Ảnh động GIF Day 05 lượt 2 (8x replay, có khoảng cách & góc lệch tường)
-│   ├── kltn_boxes_v3_sim.gif                   # Ảnh động GIF Day 06 V3 tái hiện thực nghiệm Run 3 (4×4 1 chiều, 2 thùng mốc, CTE 1.97cm)
-│   └── kltn_v4_setup_guide.png                 # Sơ đồ đặt chuẩn 3 robot trên bản đồ mới kltn_arena_v4 (lưới gạch 60×60 cm)
-├── config/                                     # File cấu hình ROS 2 / Nav2 / AMCL / SLAM / DDS đã tối ưu cho hạ tầng lab
+├── assets/                                     # Hình ảnh tiêu biểu (HMI V4, sơ đồ đặt xe, GIF thực nghiệm)
+│   ├── v4_hmi_desktop.jpg                      # Ảnh giao diện Desktop App AMR Fleet Manager (V4, ISA-101)
+│   ├── kltn_v4_r2_setup_guide.png              # Sơ đồ đặt chuẩn 3 robot trên bản đồ chuẩn kltn_arena_v4_r2
+│   └── kltn_boxes_v3_sim.gif                   # Ảnh động GIF tái hiện thực nghiệm 3 robot lưới 1 chiều 4×4
+├── config/                                     # Cấu hình ROS 2 / Nav2 / AMCL / SLAM / DDS / Lưới 4×4
 │   ├── nav2_robot3.yaml                        # Bypass collision_monitor + transform_tolerance: 2.0
 │   ├── cyclonedds_multi.xml                    # CycloneDDS loopback với MaxAutoParticipantIndex=120 cho đa robot
 │   ├── amcl_kltn.yaml                          # AMCL tinh chỉnh chống trôi (180 tia, update 0.10m/0.08rad, 2500 hạt)
-│   ├── slam_localization_kltn.yaml             # Cấu hình slam_toolbox chế độ localization (scan-matching ~550 tia)
-│   ├── localizer_kltn.yaml                     # File tham số thử nghiệm đối chứng cho tb4_localizer
-│   ├── grid_kltn_boxes_4x4.yaml                # Tọa độ lưới 1 chiều 4×4 trên kltn_arena_boxes (min clearance 0.44m)
-│   └── grid_kltn_v4_4x4.yaml                   # Tọa độ lưới 1 chiều 4×4 trên kltn_arena_v4 (min clearance 0.495m)
-├── docs/                                       # Tài liệu kỹ thuật & sổ tay thực hành
-│   ├── command_playbooks.txt                   # Sổ lệnh đầy đủ chia rạch ròi theo từng kịch bản (Day 02 -> Day 07)
-│   ├── drift_reduction_playbook.txt            # Quy trình triển khai & đối chứng 4 giải pháp chống trôi định vị (Day 06)
+│   ├── slam_localization_kltn.yaml             # Cấu hình slam_toolbox chế độ localization
+│   ├── localizer_kltn.yaml                     # Tham số đối chứng cho tb4_localizer
+│   ├── grid_kltn_boxes_4x4.yaml                # Tọa độ lưới 1 chiều 4×4 trên kltn_arena_boxes (clearance 0.44m)
+│   ├── grid_kltn_v4_4x4.yaml                   # Tọa độ lưới 1 chiều 4×4 trên kltn_arena_v4 (clearance 0.495m)
+│   └── grid_kltn_v4_r2_4x4.yaml                # Tọa độ lưới 1 chiều 4×4 trên bản đồ chuẩn kltn_arena_v4_r2 (clearance 0.489m)
+├── docs/                                       # Tài liệu kỹ thuật, sổ lệnh & hướng dẫn sử dụng HMI (.txt / .md)
+│   ├── hmi_user_guide.txt                      # Hướng dẫn cài đặt & sử dụng Desktop App AMR Fleet Manager (Ubuntu/Windows/LAN)
+│   ├── command_playbooks.txt                   # Sổ lệnh đầy đủ theo từng kịch bản (Day 02 -> Day 07)
+│   ├── drift_reduction_playbook.txt            # Quy trình triển khai 4 giải pháp chống trôi định vị
 │   ├── troubleshooting_log.md                  # Sổ tay 19 lỗi thực tế & lệnh chẩn đoán chuẩn tại lab
-│   ├── day01_lab_checklist.txt                 # Checklist chuẩn bị thực hành ROS 2 & TurtleBot 4
-│   ├── day04_lab_runbook.txt                   # Ghi chú chạy nhanh riêng cho buổi lab Day 04
 │   └── references.txt                          # Link tài liệu chính thức (ROS 2 Jazzy, TB4, Nav2)
-├── logs/                                       # Bộ dữ liệu thực nghiệm CSV (Day 04: 18; Day 05: 16; Day 06 V3: 4; Day 07 V4: 3)
-├── maps/                                       # Bản đồ phòng lab quét bằng SLAM Toolbox trên /robot3
-│   ├── lab_map.{yaml,pgm}                      # Bản đồ khu thực hành chính (137 x 406 px ≈ 6.85m x 20.30m)
-│   ├── makerspace_draft_map.{yaml,pgm}         # Bản đồ nháp toàn khu Makerspace (268 x 557 px ≈ 13.40m x 27.85m)
-│   ├── kltn_arena_draft_map.{yaml,pgm}         # Bản đồ nháp khu vực thực nghiệm mở rộng (255 x 467 px ≈ 12.75m x 23.35m)
-│   ├── kltn_arena_boxes.{yaml,pgm}             # Bản đồ sân thực nghiệm V3 có 2 thùng carton mốc so le (216 x 357 px)
-│   └── kltn_arena_v4.{yaml,pgm}                # Bản đồ sân thực nghiệm V4 tường khép kín có 2 thùng mốc (312 x 270 px)
-├── review/                                     # Sổ tay kỹ thuật & bài giảng theo từng Module (.md)
-│   ├── day01_review.md                         # Day 01: Mô phỏng Gazebo Harmonic & nền tảng ROS 2
-│   ├── day02_turtlebot4_lab_review.md          # Day 02: Thực tế /robot3 (Driving, SLAM, AMCL, Nav2)
-│   ├── day03_task_package_review.md            # Day 03: Package tb4_task_demo & thực nghiệm A -> B -> C
-│   ├── day04_multirobot_lab_review.md          # Day 04: Đa robot đồng thời (2–3 xe), CycloneDDS & thống kê 18 CSV
-│   ├── day05_central_dispatcher_review.md      # Day 05: Central Fleet Dispatcher, Direct Grid Controller & Deadlock Breaker
-│   ├── day06_v3_directed_fleet_review.md       # Day 06: V3 Chống trôi định vị, Lưới 1 chiều 4×4, Thực nghiệm n=4 & Phân tích Deadlock
-│   └── day07_v4_localizer_evaluation.md        # Day 07: V4 tb4_localizer, Tối ưu khóa nút, Đối sánh V1–V4 & Thẩm định HMI
-├── ros2_ws/src/                                # ROS 2 Workspace chứa các package tự phát triển
-│   └── tb4_task_demo/                          # Package Python giao chuỗi nhiệm vụ Nav2 & ghi log CSV bất định
-│       ├── package.xml                         # Khai báo package & dependencies
-│       ├── setup.py                            # Entry point: ros2 run tb4_task_demo task_runner
-│       ├── config/waypoints_*.yaml             # Tọa độ tuyến cho /robot3, /robot1 và /robot2
-│       └── tb4_task_demo/task_runner.py        # Node ActionClient + đo t_est/t_actual/scan_latency/battery -> CSV
-└── scripts/                                    # Script tiện ích & điều phối trung tâm dùng chung cho nhiều robot (/robot1../robot5)
-    ├── central_dispatcher.py                   # Central Fleet Dispatcher (MPPI / --direct / --pose-source localizer / --early-release)
-    ├── grid_path_follower.py                   # Gửi quỹ đạo lưới cạnh thẳng (edge-by-edge) tới /<ns>/follow_path & đo CTE
-    ├── init_pose.py                            # Tự nạp /initialpose + nomotion_update hoặc --auto-spin khóa AMCL không cần RViz2
-    ├── nav2_robot.launch.py                    # Wrapper Nav2 remap velocity_smoother -> /<ns>/cmd_vel
-    ├── slam_localize.launch.py                 # Wrapper chạy slam_toolbox chế độ localization theo namespace
-    ├── send_nav_goal.py                        # Script độc lập gửi 1 mục tiêu tới /<ns>/navigate_to_pose
-    ├── run_v3_init.sh                          # Script chạy 1 dòng khởi tạo & tự xoay khóa AMCL cho 3 robot bản V3
-    ├── run_v3_fleet.sh                         # Script chạy 1 dòng kịch bản điều phối 3 robot V3 lưới 1 chiều 4×4
-    ├── run_v4_localizers.sh                    # Script chạy 1 dòng bật 3 node tb4_localizer bản V4
-    ├── run_v4_fleet.sh                         # Script chạy 1 dòng kịch bản điều phối 3 robot V4 (--early-release, --deadlock-timeout)
-    └── stats_v3.sh                             # Script thống kê nhanh bảng chỉ số từ log CSV mới nhất / cả ngày
+├── hmi/                                        # Ứng dụng Desktop App Giám sát & Điều phối Đội xe (ISA-101, không cần pip ngoài)
+│   ├── fleet_hmi_server.py                     # Backend Python 3 + rclpy + HTTP/SSE (pose 20Hz, odom, LiDAR on-demand, 5 xe, tải map)
+│   ├── static/                                 # Giao diện Canvas 2D (index.html, manifest.json, icon.svg)
+│   ├── install_desktop_app.sh                  # Cài đặt 1 lệnh shortcut "AMR Fleet Manager" vào menu Ubuntu
+│   ├── launch_desktop_app.sh                   # Launcher Desktop App di động cho Ubuntu/Linux (có hoặc không có ROS 2)
+│   └── launch_desktop_app.bat                  # Launcher Desktop App cho Windows (xem bản đồ, Phát lại 1× & CSV)
+├── logs/                                       # Bộ dữ liệu thực nghiệm CSV (Day 04–08) & quỹ đạo thật 10 Hz (fleet_traj_*.csv)
+├── maps/                                       # Bản đồ phòng lab (.yaml, .pgm) — mặc định kltn_arena_v4_r2 (quét bằng /robot2)
+├── review/                                     # Sổ tay kỹ thuật & bài giảng theo từng Module (day01 -> day08)
+├── ros2_ws/src/tb4_task_demo/                  # Package Python giao chuỗi nhiệm vụ Nav2 & ghi log CSV
+└── scripts/                                    # Script tiện ích & điều phối trung tâm (calib_lidar.py, central_dispatcher.py, run_v3/v4_*.sh)
 ```
 
 ---
@@ -186,34 +156,49 @@ ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_s
 
 *(Đo tài nguyên thực tế trên laptop `i7-12700H` 16 GB RAM khi cả 3 robot đang chạy đồng thời: CPU `16.9%`, tổng ROS 2/Nav2/Zenoh RSS `2.78 GB`.)*
 
-### Hình ảnh minh họa theo 4 giai đoạn
+---
 
-**1. SLAM — Lưu thành công bản đồ `lab_map` (`137 × 406 @ 0.05 m/pix`):**
-![Lưu thành công bản đồ lab_map từ /robot3/map](assets/slam_map_saved.jpg)
+## Ứng dụng Desktop App — Điều phối Đội xe AMR (V4 HMI)
 
-**2. Localization (AMCL) — `RobotModel: Status Ok`, tia đỏ `LaserScan` khớp khít tường đen:**
-![Định vị AMCL khớp tia LaserScan với tường bản đồ](assets/amcl_scan_aligned.jpg)
+Ứng dụng giám sát & điều phối đa robot theo phong cách **ISA-101 / Grafana** (giao diện tiếng Việt gọn nhẹ, hỗ trợ **Sáng / Tối**, kéo thả độ rộng khung, chọn/tải map mới, mở rộng **3 xe / 5 xe**, soi tia LiDAR theo yêu cầu và phát lại **Real-to-Sim 1×** từ dữ liệu 10 Hz thật). Tài liệu hướng dẫn đầy đủ tại [`docs/hmi_user_guide.txt`](docs/hmi_user_guide.txt).
 
-**3. Navigation (Nav2) — `Localization: active`, `Navigation: active`, `LaserScan: Status Ok`, đầy đủ Local & Global Costmap:**
-![Trạng thái hoàn chỉnh trên RViz2: Localization active, Navigation active, LaserScan Ok](assets/nav2_active_ready.jpg)
+![Giao diện Desktop App AMR Fleet Manager V4](assets/v4_hmi_desktop.jpg)
 
-**4. Multi-Robot (3 xe đồng thời) — Sơ đồ phân vùng tuyến chạy song song cho `/robot1`, `/robot3`, `/robot2`:**
-![Sơ đồ 3 robot chạy song song trên bản đồ chung lab_map](assets/multi3_plan.png)
+### Cài đặt & Mở nhanh trên mọi máy
+- **Ubuntu / Linux (có hoặc không có ROS 2):**
+  ```bash
+  ./hmi/install_desktop_app.sh      # Cài 1 lần -> xuất hiện "AMR Fleet Manager" trong menu Ubuntu
+  ./hmi/launch_desktop_app.sh       # Hoặc mở trực tiếp cửa sổ Desktop App độc lập
+  ```
+- **Windows (xem bản đồ, Phát lại 1× & phân tích CSV không cần ROS 2):** Cài `pip install pillow pyyaml numpy` rồi nhấp đúp [`hmi/launch_desktop_app.bat`](hmi/launch_desktop_app.bat).
+- **Xem chung trong Wi-Fi / LAN phòng lab:** Mở trình duyệt trên máy khác vào `http://<IP-máy-trạm>:8080` (hỗ trợ nút *Install App* dạng PWA).
 
-**5. SLAM Mở rộng — Bản đồ nháp toàn khu Makerspace (`13.40 m × 27.85 m`, diện tích trống ≈ `196.8 m²`):**
-![Bản đồ nháp toàn khu Makerspace](assets/makerspace_draft_map.png)
+### Quy trình chạy thực tế 5 bước (Sim-to-Real)
+1. Đặt 3 robot vào `R1, R2, R3` theo sơ đồ chuẩn bên dưới.
+2. Mở **AMR Fleet Manager** → bấm **`Bật`** dòng `Zenoh tb` (đợi `3/3`) → bấm **`Bật`** dòng `V4 Localizer`.
+3. Chọn từng thẻ robot kiểm tra `on-wall > 85%`, `eps < 4 cm`, `gated = 0` (có thể bấm **`Soi LiDAR`** đối chiếu tường).
+4. Bấm **`Mô phỏng`** (nếu muốn kiểm tra trước) rồi bấm **`Khởi động`** để đội xe chạy — hệ thống tự ghi cả CSV tổng kết lẫn file quỹ đạo thật 10 Hz (`logs/fleet_traj_*.csv`).
+5. Cần dừng khẩn bấm **`Dừng khẩn cấp`**. *(Điền `range_correction` cho `/robot4, /robot5` tại [`scripts/run_v4_localizers.sh`](scripts/run_v4_localizers.sh) khi mở rộng 5 xe.)*
 
-**6. SLAM Mở rộng — Vùng sàn thực nghiệm tập trung (đã cắt bỏ phần tia lọt qua cửa/hành lang: rộng lọt lòng `4.7–5.4 m`, dài `13.45 m`, diện tích trống thực tế ≈ `68.7 m²`):**
-![Bản đồ vùng sàn thực nghiệm tập trung](assets/kltn_arena_draft_map.png)
+---
 
-**7. Central Fleet Dispatcher (3 xe, lưới `3×4` bước `1.20 m = 2 gạch 60 cm`) — Chế độ `--direct` (`6/6 OK`, `76.9 s`, `CTE = 2.9–8.5 cm`, 2 lần khóa nút `LOCK 1 / LOCK 2`):**
-![Sơ đồ phân khu và quỹ đạo 3 robot chế độ Direct Grid Controller](assets/fleet_direct_trajectories.png)
+## Tổng hợp Kết quả Thực nghiệm (V3 AMCL vs. V4 `tb4_localizer`)
 
-**8. Replay Lượt 2 Day 05 (GIF tốc độ `8×` — xuất phát lệch pha, `6/6 OK`, 0 va chạm, 4 lần `Deadlock Breaker`, kèm khoảng cách & độ nghiêng `+2.26°` so với tường lab):**
-![GIF minh họa chuyển động 3 robot và 4 lần Deadlock Breaker](assets/fleet_direct_run2.gif)
+| Phiên bản & Cấu hình | Mẫu (`n`) | Thành công | Quãng đường | `CTE` TB ± SD | `CTE` Max | Mất định vị (`lost`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **V3 (AMCL 180 tia)** — Day 06 | `n = 4` (24 tasks) | `100%` | `258.80 m` | `2.13 ± 0.11 cm` | `4.20 cm` | 0 |
+| **V4 chưa calib (`kltn_arena_v4`)** — Day 07 | `n = 1` (6 tasks) | `83.3%` | `54.40 m` | `10.88 cm` | `18.90 cm` | 9 |
+| **V4 đã calib (`kltn_arena_v4_r2` + `[0,b,c]`)** — Day 08 | **`n = 6` (36 tasks)** | **`100%`** | **`380.22 m`** | **`1.62 ± 0.19 cm`** | **`2.60 cm`** | **`0`** |
 
-**9. Hệ thống V3 Day 06 — Tái hiện thực nghiệm Run 3 (10× speed từ CSV thực đo: `6/6 OK`, `CTE = 1.97 cm`, lưới 1 chiều `4×4` xoay khớp tường + 2 thùng mốc, đúng trình tự phân công `R1:T1→T4`, `R2:T2→T6`, `R3:T5→T3`, trễ khởi động `11.5 s` của R2, dừng thao tác `2 s` + bíp và 1 lần Step-Aside ở `T6`):**
-![GIF tái hiện thực nghiệm Run 3 hệ thống V3 lưới 1 chiều 4x4](assets/kltn_boxes_v3_sim.gif)
+*(Trên 5 lượt liên tiếp của V4 đã hiệu chỉnh với `42,973` lượt cập nhật LiDAR: `gated = 0`, `skipped = 0`, `icp-fail = 0`, `NIS<95% = 100%`, `eps` trung vị `2.1–2.5 cm`, `on-wall` trung vị `93–98%`.)*
+
+### Minh họa tiêu biểu
+
+**1. Sơ đồ đặt chuẩn 3 robot trên bản đồ chuẩn thước dây `kltn_arena_v4_r2` (quét bằng `/robot2`, `min_edge_clearance = 0.489 m`):**
+![Sơ đồ đặt chuẩn 3 robot trên bản đồ chuẩn kltn_arena_v4_r2](assets/kltn_v4_r2_setup_guide.png)
+
+**2. Minh họa động lưới điều phối 1 chiều `4×4` (3 robot chạy song song, 2 thùng mốc so le, chu trình Single-Load):**
+![GIF tái hiện thực nghiệm 3 robot lưới 1 chiều 4x4](assets/kltn_boxes_v3_sim.gif)
 
 ---
 
@@ -229,3 +214,4 @@ ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_s
 | **2026-12-26 (Day 05)** | Chuyển từ chạy tuyến rời rạc sang **Điều phối Trung tâm (*Central Fleet Dispatcher*)** trên sàn mở rộng (`3×4` bước `1.20 m = 2 gạch 60 cm`), đối chứng trực tiếp Nav2 `FollowPath` (MPPI) với **Direct Grid Controller** (`Rotate → Straight`) và kiểm chứng khóa nút + phá deadlock trên 3 robot thật. | Xây dựng [`scripts/init_pose.py`](scripts/init_pose.py) (`nomotion_update` & `--auto-spin`), [`scripts/grid_path_follower.py`](scripts/grid_path_follower.py) và [`scripts/central_dispatcher.py`](scripts/central_dispatcher.py) (Node Lock + Step-Aside Deadlock Breaker); đối chứng 3 robot thật: MPPI (`6/6 OK`, `83.1 s`, `CTE` cua `25.8–26.2 cm`) vs `--direct` (`6/6 OK`, **`76.9 s`**, **`4.68 tasks/min`**, **`CTE` giảm 5–7× còn `2.9–8.5 cm`**); thu thêm **16 file CSV**; ghi nhận 4 lỗi mới vào [`docs/troubleshooting_log.md`](docs/troubleshooting_log.md) và hoàn thiện [`review/day05_central_dispatcher_review.md`](review/day05_central_dispatcher_review.md). |
 | **2026-12-28 (Day 06)** | Nâng cấp toàn diện lên **bản V3 (Lưới 1 chiều `4×4` + Bộ 4 giải pháp chống trôi định vị + Chu trình Single-Load dừng 2s kèm tiếng bíp Create 3)**, quét bản đồ thực có 2 thùng mốc so le và thu bộ dữ liệu lặp lại có ý nghĩa thống kê (`n = 4`). | Quét bản đồ [`maps/kltn_arena_boxes.{yaml,pgm}`](maps/kltn_arena_boxes.yaml) và sinh lưới xoay khớp tường [`config/grid_kltn_boxes_4x4.yaml`](config/grid_kltn_boxes_4x4.yaml) (`min_clearance = 0.44 m`); triển khai [`config/amcl_kltn.yaml`](config/amcl_kltn.yaml) (`180` tia), [`scripts/slam_localize.launch.py`](scripts/slam_localize.launch.py), velocity ramp & bíp `/cmd_audio` trong [`scripts/central_dispatcher.py`](scripts/central_dispatcher.py); chạy **4 lượt liên tiếp trên 3 robot thật (`24/24 OK`, `258.80 m`)** đạt **`CTE = 2.13 ± 0.11 cm`** (0 trôi tích lũy, giảm 6.5× vs MPPI); phát hiện và giải mã lỗi *False-Positive Deadlock Breaker* (`2.5 s`) trên lưới 1 chiều; đóng gói script chạy 1 dòng (`run_v3_init.sh`, `run_v3_fleet.sh`, `stats_v3.sh`) và hoàn thiện [`review/day06_v3_directed_fleet_review.md`](review/day06_v3_directed_fleet_review.md). |
 | **2026-12-29 (Day 07)** | Tích hợp & đối chứng **bản V4** sử dụng bộ định vị nhẹ **`tb4_localizer` (Anchor EKF + Cauchy ICP + Branch-and-Bound Global)** kèm 2 tối ưu khóa nút (`--deadlock-timeout 15.0`, `--early-release 0.70`), quét bản đồ khép kín `kltn_arena_v4` và thẩm định kiến trúc HMI. | Tích hợp `--pose-source localizer`, Stale Pose Watchdog `0.6 s`, `--deadlock-timeout`, `--early-release` và sửa bug `abort HOME` trong [`scripts/central_dispatcher.py`](scripts/central_dispatcher.py); đóng gói [`scripts/run_v4_localizers.sh`](scripts/run_v4_localizers.sh) và [`scripts/run_v4_fleet.sh`](scripts/run_v4_fleet.sh); thu **3 lượt thực nghiệm V4** (trên `kltn_arena_boxes`: `12/12 OK`, `CTE = 2.98 ± 0.15 cm`, loại bỏ hoàn toàn phân bố 2 đỉnh `T3/T6` và giảm trễ `R2` còn `5–7 s`; trên `kltn_arena_v4`: `5/6 OK`, phân tích rõ giới hạn *local minimum* của EKF và độ nhạy vùng kính tầm xa); cập nhật đầy đủ [`docs/command_playbooks.txt`](docs/command_playbooks.txt) (Day 02–07), [`docs/troubleshooting_log.md`](docs/troubleshooting_log.md) (19 lỗi) và hoàn thiện [`review/day07_v4_localizer_evaluation.md`](review/day07_v4_localizer_evaluation.md). |
+| **2026-12-30 (Day 08)** | Hiệu chỉnh cự ly LiDAR 2D (`range_correction`) giải mã triệt để lỗi Day 07, quét bản đồ chuẩn thước dây bằng `/robot2`, thực nghiệm lặp lại V4 (`n = 6`, `36/36 OK`) và xây dựng **Desktop App HMI (ISA-101)** di động đa nền tảng. | Xây dựng [`scripts/calib_lidar.py`](scripts/calib_lidar.py) đo 6 mốc `0.60–7.25 m` cho 3 xe (`robot1: [0, 0.99801, -0.009510]`, `robot2: [0, 1.00040, -0.000316]`, `robot3: [0, 1.00608, -0.009683]`); quét map chuẩn [`maps/kltn_arena_v4_r2.yaml`](maps/kltn_arena_v4_r2.yaml) + lưới [`config/grid_kltn_v4_r2_4x4.yaml`](config/grid_kltn_v4_r2_4x4.yaml); chạy **6 lượt thực nghiệm (`36/36 OK`, `380.22 m`)** đạt **`CTE = 1.62 ± 0.19 cm` (`max 2.60 cm`, `-23.9%` vs V3 AMCL)** với `0` lần mất định vị (`42,973` fixes liên tiếp `gated = 0, NIS<95% = 100%`); tích hợp ghi quỹ đạo thật 10 Hz (`logs/fleet_traj_v4loc_20261230_161012.csv`, `5,748` dòng); đóng gói **Desktop App HMI** ([`hmi/`](hmi/), [`docs/hmi_user_guide.txt`](docs/hmi_user_guide.txt)) hỗ trợ Ubuntu/Windows/LAN, Sáng/Tối, kéo thả khung, chọn/tải map & mở rộng 5 xe; hoàn thiện [`review/day08_v4_calibration_hmi.md`](review/day08_v4_calibration_hmi.md). |

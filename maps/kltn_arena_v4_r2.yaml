@@ -1,0 +1,7 @@
+image: kltn_arena_v4_r2.pgm
+mode: trinary
+resolution: 0.050
+origin: [-4.538, -1.626, 0]
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.196

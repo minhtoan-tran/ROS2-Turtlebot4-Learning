@@ -1,0 +1,1523 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AMR Fleet Manager — V4</title>
+<link rel="manifest" href="/manifest.json" />
+<link rel="icon" type="image/svg+xml" href="/icon.svg" />
+<style>
+  :root {
+    --bg: #111217;
+    --panel: #181B1F;
+    --panel-inset: #14161B;
+    --surface: #20242A;
+    --surface-hover: #282D34;
+    --border: #2C3235;
+    --border-hi: #3D454A;
+    --text: #E2E8F0;
+    --muted: #94A3B8;
+    --dim: #64748B;
+    --primary: #2563EB;
+    --primary-hover: #1D4ED8;
+    --amber: #D97706;
+    --red: #DC2626;
+    --bat-normal: #94A3B8;
+    --bat-track: #262B30;
+    --tbl-row-border: #22262A;
+    --overlay-bg: rgba(24, 27, 31, 0.80);
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  body.theme-light {
+    --bg: #F1F3F5;
+    --panel: #FFFFFF;
+    --panel-inset: #F8F9FA;
+    --surface: #EEF1F4;
+    --surface-hover: #E2E6EB;
+    --border: #D0D7DE;
+    --border-hi: #9AA4B2;
+    --text: #1F2328;
+    --muted: #57606A;
+    --dim: #6E7781;
+    --bat-normal: #4B5563;
+    --bat-track: #D8DEE4;
+    --tbl-row-border: #E6EAEF;
+    --overlay-bg: rgba(255, 255, 255, 0.82);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100vh; width: 100vw; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: var(--font-sans); font-size: 12.5px; line-height: 1.35;
+    letter-spacing: -0.01em;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+
+  .app { display: flex; flex-direction: column; height: 100vh; width: 100vw; overflow: hidden; }
+
+  /* TOP GLOBAL BAR (48px) */
+  .topbar {
+    height: 48px; flex-shrink: 0;
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 14px; gap: 14px;
+  }
+  .brand-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo-mark {
+    width: 24px; height: 24px; border: 1px solid var(--border); border-radius: 6px;
+    display: grid; place-items: center; background: var(--bg); color: var(--muted); flex-shrink: 0;
+  }
+  .sys-title { font-weight: 600; font-size: 13.5px; color: var(--text); white-space: nowrap; }
+  .sys-sub { font-size: 11px; color: var(--dim); }
+
+  .state-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 9px; border-radius: 6px; font-size: 11.5px; font-weight: 500;
+    border: 1px solid var(--border); background: var(--panel-inset); color: var(--text);
+  }
+  .state-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+  .state-pill.running .dot { background: var(--text); }
+  .state-pill.warn { color: var(--amber); border-color: var(--amber); background: rgba(217,119,6,.08); }
+  .state-pill.warn .dot { background: var(--amber); }
+  .state-pill.crit { color: var(--red); border-color: var(--red); background: rgba(220,38,38,.1); }
+  .state-pill.crit .dot { background: var(--red); }
+
+  .kpi-strip { display: flex; align-items: center; }
+  .kpi-card {
+    background: transparent; border: none; border-right: 1px solid var(--border);
+    padding: 2px 14px; display: flex; flex-direction: column; min-width: 100px;
+  }
+  .kpi-card:last-child { border-right: none; }
+  .kpi-lbl { font-size: 10.5px; color: var(--muted); font-weight: 500; }
+  .kpi-val { font-size: 12.5px; font-weight: 600; color: var(--text); margin-top: 1px; }
+
+  .top-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .theme-btn {
+    height: 30px; padding: 0 10px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    font-family: var(--font-sans); font-size: 11.5px; font-weight: 500;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .theme-btn:hover { background: var(--surface-hover); border-color: var(--border-hi); }
+
+  .estop-btn {
+    height: 30px; padding: 0 15px; border-radius: 6px; cursor: pointer;
+    background: var(--red); border: 1px solid var(--red); color: #FFFFFF;
+    font-family: var(--font-sans); font-size: 12px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+  }
+  .estop-btn:hover { background: #B91C1C; border-color: #B91C1C; }
+
+  /* WORKSPACE MIDDLE */
+  .workspace { flex: 1; display: flex; min-height: 0; overflow: hidden; }
+
+  /* LEFT SIDEBAR (280px, collapsible) */
+  .sidebar {
+    width: 280px; flex-shrink: 0; background: var(--panel); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden; transition: width .15s ease;
+  }
+  .sidebar.resizing, .bottom-drawer.resizing { transition: none !important; }
+  .sidebar.collapsed { width: 38px !important; }
+
+  /* DRAGGABLE SPLITTERS */
+  .v-resizer {
+    width: 5px; flex-shrink: 0; cursor: col-resize; background: transparent;
+    margin-left: -2px; margin-right: -3px; z-index: 15; position: relative;
+  }
+  .v-resizer:hover, .v-resizer.active { background: rgba(148, 163, 184, 0.35); }
+  .h-resizer {
+    height: 5px; flex-shrink: 0; cursor: row-resize; background: transparent;
+    margin-top: -2px; margin-bottom: -3px; z-index: 15; position: relative;
+  }
+  .h-resizer:hover, .h-resizer.active { background: rgba(148, 163, 184, 0.35); }
+  body.is-resizing-v { cursor: col-resize !important; user-select: none; }
+  body.is-resizing-h { cursor: row-resize !important; user-select: none; }
+  .sb-head {
+    height: 36px; padding: 0 10px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+  }
+  .sb-title { font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; }
+  .sidebar.collapsed .sb-title, .sidebar.collapsed .sb-body { display: none; }
+  .icon-btn {
+    width: 24px; height: 24px; border: 1px solid var(--border); background: var(--panel-inset); color: var(--muted);
+    border-radius: 6px; cursor: pointer; display: grid; place-items: center;
+  }
+  .icon-btn:hover { color: var(--text); background: var(--surface); }
+
+  .sb-body { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+
+  .ctrl-section {
+    background: var(--panel-inset); border: 1px solid var(--border); border-radius: 6px;
+    padding: 9px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .sec-lbl {
+    font-size: 11px; font-weight: 500; color: var(--muted);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .status-list { display: flex; flex-direction: column; gap: 5px; }
+  .status-row {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11.5px; color: var(--muted); padding: 1px 0;
+  }
+  .status-badge { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-weight: 500; }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); flex-shrink: 0; }
+  .status-dot.on { background: var(--text); }
+  .link-toggle {
+    background: none; border: none; color: var(--muted); cursor: pointer;
+    font-family: var(--font-sans); font-size: 11px; font-weight: 500; padding: 1px 4px; border-radius: 4px;
+  }
+  .link-toggle:hover { color: var(--text); background: var(--surface); }
+
+  .btn-row { display: flex; gap: 6px; }
+  .btn {
+    flex: 1; height: 28px; padding: 0 9px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    font-family: var(--font-sans); font-size: 11.5px; font-weight: 500;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface-hover); border-color: var(--border-hi); }
+  .btn.active { background: var(--surface-hover); border-color: var(--border-hi); color: var(--text); font-weight: 600; }
+  .btn.primary { background: var(--primary); border-color: var(--primary); color: #FFFFFF; font-weight: 600; }
+  .btn.primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+
+  /* ROBOT CARDS (Tighter vertical padding, 6px radius, 3px left accent only for faults) */
+  .robot-list { display: flex; flex-direction: column; gap: 6px; }
+  .rcard {
+    background: var(--panel-inset); border: 1px solid var(--border); border-left: 3px solid var(--border-hi);
+    border-radius: 6px; padding: 6px 9px; cursor: pointer;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .rcard:hover { background: var(--surface); }
+  .rcard.selected { background: var(--surface); border-color: var(--border-hi); border-left-color: var(--text); }
+  .rcard.st-yield { border-color: var(--border); border-left: 3px solid var(--amber); }
+  .rcard.st-err { border-color: var(--border); border-left: 3px solid var(--red); }
+  .rcard.st-offline { border-color: var(--border); border-left: 3px solid var(--border); }
+
+  .rc-top { display: flex; justify-content: space-between; align-items: center; }
+  .rc-id { font-weight: 600; font-size: 12px; color: var(--text); }
+  .rc-badge {
+    font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  }
+  .rc-badge.st-ready, .rc-badge.st-offline { color: var(--muted); }
+  .rc-badge.st-yield { color: var(--amber); border-color: var(--amber); background: rgba(217,119,6,.1); }
+  .rc-badge.st-err { color: var(--red); border-color: var(--red); background: rgba(220,38,38,.12); }
+
+  .bat-row { display: flex; align-items: center; gap: 8px; }
+  .bat-track { flex: 1; height: 4px; background: var(--bat-track); border-radius: 2px; overflow: hidden; }
+  .bat-fill { height: 100%; background: var(--bat-normal); transition: width .2s; }
+  .bat-fill.low { background: var(--amber); }
+  .bat-fill.crit { background: var(--red); }
+  .bat-pct { font-size: 10.5px; color: var(--muted); width: 32px; text-align: right; }
+
+  .rc-meta { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); }
+  .rc-meta b { color: var(--text); font-weight: 500; }
+
+  /* LOCAL CONTROL DRAWER */
+  .local-drawer {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+    padding: 8px 9px; display: none; flex-direction: column; gap: 7px;
+  }
+  .local-drawer.open { display: flex; }
+  .ld-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; font-size: 11px; color: var(--muted); }
+  .ld-grid span b { color: var(--text); font-weight: 500; }
+
+  /* MAIN TACTICAL MAP CANVAS */
+  .map-stage { flex: 1; position: relative; background: var(--bg); overflow: hidden; min-width: 0; }
+  #tacticalCanvas { width: 100%; height: 100%; display: block; cursor: grab; }
+  #tacticalCanvas:active { cursor: grabbing; }
+
+  .map-layers {
+    position: absolute; top: 10px; left: 10px; z-index: 10;
+    display: flex; align-items: center; gap: 3px;
+    background: var(--overlay-bg); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border: 1px solid var(--border); border-radius: 6px; padding: 4px;
+  }
+  .layer-btn {
+    height: 24px; padding: 0 9px; border-radius: 4px; border: 1px solid transparent;
+    background: transparent; color: var(--muted); cursor: pointer;
+    font-family: var(--font-sans); font-size: 11.5px; font-weight: 500;
+  }
+  .layer-btn:hover { color: var(--text); background: var(--surface); }
+  .layer-btn.on { color: var(--text); background: var(--surface); border-color: var(--border-hi); font-weight: 600; }
+  .layer-sep { width: 1px; height: 16px; background: var(--border); margin: 0 2px; }
+
+  .replay-hud {
+    position: absolute; top: 10px; right: 10px; z-index: 10;
+    display: flex; align-items: center; gap: 6px;
+    background: var(--overlay-bg); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px;
+  }
+  .replay-hud select {
+    background: var(--panel-inset); color: var(--text); border: 1px solid var(--border); border-radius: 6px;
+    height: 24px; font-size: 11px; padding: 0 6px; font-family: var(--font-mono);
+  }
+  .replay-src-tag {
+    font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 4px;
+    border: 1px solid var(--border); background: var(--panel-inset); color: var(--muted);
+  }
+  .replay-hud input[type=range] { width: 85px; accent-color: var(--muted); }
+
+  .map-telemetry-hud {
+    position: absolute; bottom: 10px; left: 10px; z-index: 10;
+    background: var(--overlay-bg); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 5px 11px; font-size: 11px; color: var(--muted); display: flex; gap: 14px;
+  }
+  .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+  .leg-dot { width: 7px; height: 7px; border-radius: 50%; }
+
+  /* BOTTOM COLLAPSIBLE DRAWER */
+  .bottom-drawer {
+    height: 168px; flex-shrink: 0; background: var(--panel); border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; transition: height .15s ease; overflow: hidden;
+  }
+  .bottom-drawer.collapsed { height: 32px !important; }
+  .bd-bar {
+    height: 32px; flex-shrink: 0; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 10px;
+  }
+  .bd-tabs { display: flex; height: 100%; gap: 2px; }
+  .bd-tab {
+    height: 100%; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 500; color: var(--muted); cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+  .bd-tab.active { color: var(--text); font-weight: 600; border-bottom-color: var(--text); }
+  .cnt-chip {
+    font-size: 10.5px; padding: 0 5px; border-radius: 2px;
+    background: var(--panel-inset); border: 1px solid var(--border); color: var(--muted);
+  }
+  .cnt-chip.crit { color: var(--red); border-color: var(--red); }
+  .bd-tools { display: flex; align-items: center; gap: 6px; }
+  .sev-btn {
+    height: 20px; padding: 0 7px; font-size: 10.5px; font-weight: 500; border-radius: 2px;
+    border: 1px solid var(--border); background: var(--panel-inset); color: var(--muted); cursor: pointer;
+  }
+  .sev-btn.active { color: var(--text); background: var(--surface); border-color: var(--border-hi); font-weight: 600; }
+
+  .bd-content { flex: 1; overflow-y: auto; display: none; }
+  .bd-content.active { display: block; }
+  table.scada-tbl { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  table.scada-tbl th {
+    position: sticky; top: 0; background: var(--panel-inset); color: var(--muted);
+    font-size: 11px; font-weight: 500; text-align: left; padding: 5px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  table.scada-tbl td { padding: 4px 10px; border-bottom: 1px solid var(--tbl-row-border); white-space: nowrap; }
+  table.scada-tbl tr:hover td { background: rgba(128,128,128,.05); }
+  .sev-tag { font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 2px; display: inline-block; }
+  .sev-tag.INFO { color: var(--muted); background: var(--surface); }
+  .sev-tag.WARN { color: var(--amber); background: rgba(217,119,6,.12); }
+  .sev-tag.CRIT { color: var(--red); background: rgba(220,38,38,.15); }
+  .ack-btn {
+    height: 20px; padding: 0 7px; font-size: 10.5px; font-weight: 600; border-radius: 2px; cursor: pointer;
+    border: 1px solid var(--red); background: rgba(220,38,38,.12); color: var(--red);
+  }
+  .ack-btn:hover { background: var(--red); color: #fff; }
+  .ack-done { color: var(--dim); font-size: 11px; }
+
+  #toast {
+    position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 99;
+    background: var(--panel); border: 1px solid var(--border-hi); color: var(--text);
+    padding: 6px 14px; border-radius: 3px; font-size: 12px; font-weight: 500;
+    opacity: 0; pointer-events: none; transition: opacity .15s;
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- TOP GLOBAL BAR (48px) -->
+  <header class="topbar">
+    <div class="brand-wrap">
+      <div class="logo-mark">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+          <rect x="3" y="14" width="7" height="7"/><path d="M14 17.5h7M17.5 14v7"/>
+        </svg>
+      </div>
+      <div>
+        <div class="sys-title">Điều phối Đội xe AMR</div>
+        <div class="sys-sub" id="sysMapSub">kltn_arena_v4_r2 · ROS 2 Jazzy</div>
+      </div>
+      <div class="state-pill" id="fleetStatePill">
+        <span class="dot"></span><span id="fleetStateText">Chờ lệnh</span>
+      </div>
+    </div>
+
+    <div class="kpi-strip">
+      <div class="kpi-card">
+        <span class="kpi-lbl">Robot hoạt động</span>
+        <span class="kpi-val mono" id="kpiActive">0 / 3</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-lbl">Năng suất</span>
+        <span class="kpi-val mono" id="kpiThroughput">90.0 task/giờ</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-lbl">Chờ TB / CTE</span>
+        <span class="kpi-val mono" id="kpiWaitCte">4.5s · 1.57cm</span>
+      </div>
+    </div>
+
+    <div class="top-right">
+      <button class="theme-btn" id="btnTheme" onclick="toggleTheme()" title="Chuyển giao diện Sáng / Tối">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+        </svg>
+        <span id="lblTheme">Sáng</span>
+      </button>
+      <button class="estop-btn" onclick="triggerEstop()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/>
+          <line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        Dừng khẩn cấp
+      </button>
+    </div>
+  </header>
+
+  <!-- MIDDLE WORKSPACE -->
+  <div class="workspace">
+    <!-- LEFT SIDEBAR (280px, collapsible) -->
+    <aside class="sidebar" id="leftSidebar">
+      <div class="sb-head">
+        <span class="sb-title">Đội xe</span>
+        <button class="icon-btn" title="Thu gọn / Mở rộng" onclick="toggleSidebar()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+        </button>
+      </div>
+      <div class="sb-body">
+        <div class="ctrl-section">
+          <div class="sec-lbl">
+            <span>Hệ thống</span>
+            <span class="mono" id="sseStatus" style="color:var(--dim);">SSE</span>
+          </div>
+          <div class="status-list">
+            <div class="status-row">
+              <span class="status-badge"><i class="status-dot" id="dotTb"></i><span id="txtTb">Zenoh tb (0/3)</span></span>
+              <button class="link-toggle" id="btnTbToggle" onclick="toggleAllTb()">Bật</button>
+            </div>
+            <div class="status-row">
+              <span class="status-badge"><i class="status-dot" id="dotLoc"></i><span id="txtLoc">V4 Localizer: Tắt</span></span>
+              <button class="link-toggle" id="btnLocToggle" onclick="toggleLocalizers()">Bật</button>
+            </div>
+            <div class="status-row" style="gap:5px; margin-top:2px;">
+              <select id="mapSelect" onchange="selectMapFile(this.value)" style="flex:1; height:23px; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:4px; font-size:11px; padding:0 5px; font-family:var(--font-mono); min-width:0;"></select>
+              <button class="link-toggle" onclick="document.getElementById('mapUploadInput').click()" title="Chọn cùng lúc 1 file .yaml và 1 file .pgm">+ Tải map</button>
+              <input type="file" id="mapUploadInput" accept=".yaml,.pgm,.png" multiple style="display:none;" onchange="uploadNewMap(this.files)" />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn" onclick="startSimDryRun()">Mô phỏng</button>
+            <button class="btn primary" onclick="startRealFleet()">Khởi động</button>
+          </div>
+        </div>
+
+        <div class="sec-lbl">
+          <span id="rosterTitle">Robot (3)</span>
+          <button class="link-toggle" id="btnRosterToggle" onclick="toggleRosterCount()">Mở rộng 5 xe</button>
+        </div>
+        <div class="robot-list" id="robotList"></div>
+
+        <div class="local-drawer" id="localDrawer">
+          <div class="sec-lbl">
+            <span id="ldTitle" style="color:var(--text);font-weight:600;">/robot1</span>
+            <button class="icon-btn" style="width:18px;height:18px;" onclick="selectRobot(null)">×</button>
+          </div>
+          <div class="ld-grid mono" id="ldMetrics"></div>
+          <div class="btn-row">
+            <button class="btn" onclick="localAction('pause')">Tạm dừng</button>
+            <button class="btn" onclick="localAction('resume')">Tiếp tục</button>
+            <button class="btn" onclick="localAction('home')">Về trạm</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="btnLocalLidar" onclick="localAction('lidar')">Soi LiDAR</button>
+            <button class="btn" onclick="localAction('tb')">Bật/Tắt tb</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+    <div class="v-resizer" id="vResizer" title="Kéo để chỉnh độ rộng thanh bên (nhấp đúp để đặt lại)"></div>
+
+    <!-- CENTER TACTICAL MAP CANVAS -->
+    <section class="map-stage">
+      <div class="map-layers">
+        <button class="layer-btn on" id="lyrPaths" onclick="toggleLayer('paths', this)">Làn đường</button>
+        <button class="layer-btn on" id="lyrMutex" onclick="toggleLayer('mutex', this)">Nút khóa</button>
+        <button class="layer-btn" id="lyrHeat" onclick="toggleLayer('heatmap', this)">Vùng ùn tắc</button>
+        <div class="layer-sep"></div>
+        <button class="layer-btn" onclick="resetCamera()">Căn giữa</button>
+      </div>
+
+      <div class="replay-hud">
+        <span style="font-size:11px;color:var(--muted);font-weight:500;">Phát lại</span>
+        <span class="replay-src-tag mono" id="replaySrcTag">Mô phỏng động học</span>
+        <select id="csvSelect" style="max-width:165px;" onchange="onCsvChanged()"></select>
+        <select id="replaySpeed" title="Tốc độ phát lại" onchange="sim.speed = Number(this.value)">
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+          <option value="8">8×</option>
+        </select>
+        <button class="btn" style="height:24px;flex:0;padding:0 9px;" id="btnDemoToggle" onclick="toggleReplayDemo()">Phát</button>
+        <input type="range" id="replayScrub" min="0" max="100" value="0" oninput="scrubReplay(this.value)" style="display:none;" />
+        <span class="mono" id="replayClock" style="font-size:11px;color:var(--text);min-width:44px;display:none;">0.0s</span>
+      </div>
+
+      <canvas id="tacticalCanvas"></canvas>
+
+      <div class="map-telemetry-hud">
+        <span class="leg-item"><i class="leg-dot" id="legNormalDot" style="background:#E2E8F0"></i>Đang chạy</span>
+        <span class="leg-item"><i class="leg-dot" style="background:#64748B"></i>Sẵn sàng / Dừng</span>
+        <span class="leg-item"><i class="leg-dot" style="background:var(--amber)"></i>Chờ giao lộ</span>
+        <span class="leg-item"><i class="leg-dot" style="background:var(--red)"></i>Lỗi / Dừng khẩn</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- BOTTOM COLLAPSIBLE DRAWER -->
+  <div class="h-resizer" id="hResizer" title="Kéo để chỉnh chiều cao khung Log / Nhiệm vụ (nhấp đúp để đặt lại)"></div>
+  <footer class="bottom-drawer" id="bottomDrawer">
+    <div class="bd-bar">
+      <div class="bd-tabs">
+        <div class="bd-tab active" onclick="switchBottomTab('alarms', this)">
+          Log <span class="cnt-chip mono" id="alarmCountChip">0</span>
+        </div>
+        <div class="bd-tab" onclick="switchBottomTab('tasks', this)">
+          Nhiệm vụ <span class="cnt-chip mono" id="taskCountChip">6</span>
+        </div>
+      </div>
+      <div class="bd-tools">
+        <div id="alarmFilters" style="display:flex;gap:4px;">
+          <button class="sev-btn active" onclick="setSevFilter('ALL', this)">Tất cả</button>
+          <button class="sev-btn" onclick="setSevFilter('INFO', this)">INFO</button>
+          <button class="sev-btn" onclick="setSevFilter('WARN', this)">WARN</button>
+          <button class="sev-btn" onclick="setSevFilter('CRIT', this)">CRIT</button>
+        </div>
+        <button class="icon-btn" title="Thu gọn / Mở rộng" onclick="toggleBottomDrawer()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="bd-content active" id="bt-alarms">
+      <table class="scada-tbl">
+        <thead>
+          <tr><th style="width:82px;">Thời gian</th><th style="width:68px;">Mức độ</th><th style="width:105px;">Nguồn</th><th>Nội dung</th><th style="width:84px;">Xác nhận</th></tr>
+        </thead>
+        <tbody id="alarmBody"></tbody>
+      </table>
+    </div>
+
+    <div class="bd-content" id="bt-tasks">
+      <table class="scada-tbl">
+        <thead>
+          <tr><th>Robot</th><th>Nhiệm vụ</th><th>Trạng thái</th><th>Quãng đường (m)</th><th>Thực tế (s)</th><th>Chờ (s)</th><th>CTE (cm)</th></tr>
+        </thead>
+        <tbody id="taskBody"></tbody>
+      </table>
+    </div>
+  </footer>
+</div>
+<div id="toast"></div>
+
+<script>
+const ALL_ROBOTS = ['robot1', 'robot2', 'robot3', 'robot4', 'robot5'];
+let ROBOTS = ['robot1', 'robot2', 'robot3'];
+
+const app = {
+  theme: 'dark', // 'dark' | 'light'
+  map: null,
+  mapImgDark: null,
+  mapImgLight: null,
+  live: null,
+  selectedRobot: null,
+  layers: { paths: true, mutex: true, heatmap: false },
+  sevFilter: 'ALL',
+  alarms: [],
+  seenLogKeys: new Set(),
+  csvList: [],
+  csvRows: [],
+  pausedLocal: { robot1: false, robot2: false, robot3: false },
+};
+
+const cam = { cx: 0, cy: 2.5, scale: 95, dragging: false, lx: 0, ly: 0, inited: false };
+
+// Replay engine: defaults to exact 1x real robot speed!
+const sim = {
+  active: false,
+  playing: false,
+  speed: 1,
+  t: 0,
+  duration: 220,
+  lastNow: 0,
+  isRealTraj: false, // true = 10 Hz real pose+odom file; false = collision-free kinematic+mutex sim
+  tracks: {},        // robot -> [{t, x, y, yaw, v, w, state, task, cell, future}]
+  heatCounts: { '0,0': 0.55, '0,1': 0.45, '3,1': 0.95, '3,0': 0.80, '2,1': 0.50 },
+};
+
+function wrapPi(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
+function lerpAngle(a, b, f) { return wrapPi(a + f * wrapPi(b - a)); }
+
+function toggleTheme() {
+  app.theme = app.theme === 'dark' ? 'light' : 'dark';
+  document.body.classList.toggle('theme-light', app.theme === 'light');
+  document.getElementById('lblTheme').textContent = app.theme === 'dark' ? 'Sáng' : 'Tối';
+  document.getElementById('legNormalDot').style.background = app.theme === 'dark' ? '#E2E8F0' : '#1F2328';
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function pushAlarm(sev, src, msg) {
+  const key = `${src}|${msg}`;
+  if (app.seenLogKeys.has(key) && sev === 'INFO') return;
+  app.seenLogKeys.add(key);
+  app.alarms.unshift({
+    id: Math.random().toString(36).slice(2, 9),
+    ts: new Date().toTimeString().slice(0, 8),
+    sev, src, msg, acked: sev !== 'CRIT',
+  });
+  if (app.alarms.length > 120) app.alarms.pop();
+  renderAlarms();
+}
+
+async function postApi(url, body) {
+  try {
+    const r = await fetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {})
+    });
+    const d = await r.json();
+    toast(d.msg || (d.ok ? 'OK' : 'Error'));
+    return d;
+  } catch (e) {
+    pushAlarm('CRIT', 'HMI', 'Lost connection to backend: ' + e);
+    return { ok: false };
+  }
+}
+
+function triggerEstop() {
+  sim.playing = false;
+  postApi('/api/estop', {});
+  pushAlarm('CRIT', 'E-STOP', 'Global E-Stop triggered — Dispatcher halted and zero velocity sent to /robot1..3.');
+}
+
+function toggleSidebar() { document.getElementById('leftSidebar').classList.toggle('collapsed'); }
+function toggleBottomDrawer() { document.getElementById('bottomDrawer').classList.toggle('collapsed'); }
+
+function switchBottomTab(tab, el) {
+  document.querySelectorAll('.bd-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.bd-content').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('bt-' + tab).classList.add('active');
+  document.getElementById('alarmFilters').style.display = tab === 'alarms' ? 'flex' : 'none';
+  if (document.getElementById('bottomDrawer').classList.contains('collapsed')) toggleBottomDrawer();
+}
+
+function setSevFilter(sev, btn) {
+  app.sevFilter = sev;
+  btn.parentElement.querySelectorAll('.sev-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAlarms();
+}
+
+function ackAlarm(id) {
+  const a = app.alarms.find(x => x.id === id);
+  if (a) a.acked = true;
+  renderAlarms();
+}
+
+function toggleLayer(name, btn) {
+  app.layers[name] = !app.layers[name];
+  btn.classList.toggle('on', app.layers[name]);
+}
+
+function toggleAllTb() {
+  const on = Object.values(app.live?.procs?.tb || {}).some(Boolean);
+  postApi(on ? '/api/tb/stop' : '/api/tb/start', { robot: 'all' });
+}
+function toggleLocalizers() {
+  const on = !!app.live?.procs?.localizers;
+  postApi(on ? '/api/localizers/stop' : '/api/localizers/start', {});
+}
+function startSimDryRun() { postApi('/api/sim/start', {}); }
+function startRealFleet() { postApi('/api/fleet/start', {}); }
+
+async function toggleRosterCount() {
+  const nextCnt = ROBOTS.length === 3 ? 5 : 3;
+  const d = await postApi('/api/fleet/roster', { count: nextCnt });
+  if (d.ok && d.active_robots) {
+    ROBOTS = d.active_robots;
+    document.getElementById('rosterTitle').textContent = `Robot (${ROBOTS.length})`;
+    document.getElementById('btnRosterToggle').textContent = ROBOTS.length === 3 ? 'Mở rộng 5 xe' : 'Thu gọn 3 xe';
+    renderAllPanels();
+  }
+}
+
+async function loadMapList() {
+  const r = await fetch('/api/maps');
+  const d = await r.json();
+  const sel = document.getElementById('mapSelect');
+  sel.innerHTML = (d.maps || []).map(m =>
+    `<option value="${m.file}" ${m.active ? 'selected' : ''}>${m.file}</option>`
+  ).join('');
+}
+
+async function reloadMapBundle() {
+  const mr = await fetch('/api/map_bundle');
+  app.map = await mr.json();
+  document.getElementById('sysMapSub').textContent = `${app.map.map_name} · ROS 2 Jazzy`;
+  app.mapImgDark = new Image();
+  app.mapImgDark.src = app.map.image_png_dark || app.map.image_png_b64;
+  app.mapImgLight = new Image();
+  app.mapImgLight.src = app.map.image_png_light || app.map.image_png_b64;
+  app.mapImgDark.onload = () => resetCamera();
+}
+
+async function selectMapFile(fn) {
+  const d = await postApi('/api/map/select', { map_file: fn });
+  if (d.ok) await reloadMapBundle();
+}
+
+async function uploadNewMap(fileList) {
+  const files = Array.from(fileList || []);
+  const yf = files.find(f => f.name.endsWith('.yaml'));
+  const pf = files.find(f => f.name.endsWith('.pgm') || f.name.endsWith('.png'));
+  if (!yf || !pf) {
+    toast('Vui lòng chọn cùng lúc 2 file: 1 file .yaml và 1 file .pgm/.png');
+    return;
+  }
+  const toB64 = f => new Promise(res => {
+    const rd = new FileReader();
+    rd.onload = () => res(rd.result.split(',')[1]);
+    rd.readAsDataURL(f);
+  });
+  const [yb, pb] = await Promise.all([toB64(yf), toB64(pf)]);
+  const d = await postApi('/api/map/upload', { yaml_name: yf.name, yaml_b64: yb, pgm_name: pf.name, pgm_b64: pb });
+  if (d.ok) {
+    await loadMapList();
+    await reloadMapBundle();
+  }
+  document.getElementById('mapUploadInput').value = '';
+}
+
+function selectRobot(r) {
+  app.selectedRobot = (app.selectedRobot === r) ? null : r;
+  document.getElementById('localDrawer').classList.toggle('open', !!app.selectedRobot);
+  if (app.selectedRobot) {
+    const p = getRobotDisplayState(app.selectedRobot);
+    if (p && p.pose) {
+      const [u, v] = worldToRoom(p.pose.x, p.pose.y);
+      cam.cx = u; cam.cy = v;
+    }
+  }
+  renderSidebar();
+}
+
+function localAction(act) {
+  const r = app.selectedRobot;
+  if (!r) return;
+  if (act === 'pause') {
+    app.pausedLocal[r] = true;
+    pushAlarm('WARN', r, 'Operator requested local pause.');
+    toast(`Paused /${r}`);
+  } else if (act === 'resume') {
+    app.pausedLocal[r] = false;
+    pushAlarm('INFO', r, 'Operator requested local resume.');
+    toast(`Resumed /${r}`);
+  } else if (act === 'home') {
+    pushAlarm('INFO', r, 'Send Home command queued.');
+    toast(`Send Home queued for /${r}`);
+  } else if (act === 'lidar') {
+    const cur = app.live?.inspect_robot;
+    postApi('/api/inspect_scan', { robot: cur === r ? null : r });
+  } else if (act === 'tb') {
+    const on = !!app.live?.procs?.tb?.[r];
+    postApi(on ? '/api/tb/stop' : '/api/tb/start', { robot: r });
+  }
+  renderSidebar();
+}
+
+function worldToRoom(x, y) {
+  const yaw = app.map?.grid?.wall_forward_yaw_rad ?? 1.8126;
+  const fu_x = Math.cos(yaw), fu_y = Math.sin(yaw);
+  const ru_x = Math.sin(yaw), ru_y = -Math.cos(yaw);
+  return [x * ru_x + y * ru_y, x * fu_x + y * fu_y];
+}
+function roomToCanvas(u, v, W, H) {
+  return [W / 2 + (u - cam.cx) * cam.scale, H / 2 - (v - cam.cy) * cam.scale];
+}
+function resetCamera() {
+  if (!app.map?.grid?.cells) return;
+  const pts = Object.values(app.map.grid.cells).map(([x, y]) => worldToRoom(x, y));
+  const us = pts.map(p => p[0]), vs = pts.map(p => p[1]);
+  const minU = Math.min(...us), maxU = Math.max(...us);
+  const minV = Math.min(...vs), maxV = Math.max(...vs);
+  cam.cx = (minU + maxU) / 2;
+  cam.cy = (minV + maxV) / 2;
+  const c = document.getElementById('tacticalCanvas');
+  cam.scale = Math.min(c.width / (maxU - minU + 2.4), c.height / (maxV - minV + 2.2));
+}
+
+function directedNeighbors(col, row) {
+  const out = [];
+  if (col % 2 === 0 && row + 1 < 4) out.push([col, row + 1]);
+  if (col % 2 === 1 && row - 1 >= 0) out.push([col, row - 1]);
+  if (row % 2 === 0 && col - 1 >= 0) out.push([col - 1, row]);
+  if (row % 2 === 1 && col + 1 < 4) out.push([col + 1, row]);
+  return out;
+}
+function bfsPath(start, goal) {
+  const q = [[start]], seen = new Set([start.join(',')]);
+  while (q.length) {
+    const path = q.shift(), cur = path[path.length - 1];
+    if (cur[0] === goal[0] && cur[1] === goal[1]) return path;
+    for (const nb of directedNeighbors(cur[0], cur[1])) {
+      const k = nb.join(',');
+      if (!seen.has(k)) { seen.add(k); q.push([...path, nb]); }
+    }
+  }
+  return [start, goal];
+}
+
+// TIER 1: Build exact replay from 10 Hz real pose+odom trajectory CSV
+function buildReplayFromRealTraj(traj) {
+  const tracks = { robot1: [], robot2: [], robot3: [] };
+  let maxT = 10;
+  for (const pt of traj) {
+    if (!tracks[pt.robot]) continue;
+    tracks[pt.robot].push({
+      t: pt.t, x: pt.x, y: pt.y, yaw: pt.yaw, v: pt.v, w: pt.w,
+      state: pt.state, task: pt.task, cell: null, future: [],
+    });
+    if (pt.t > maxT) maxT = pt.t;
+  }
+  sim.tracks = tracks;
+  sim.duration = maxT;
+  sim.t = 0;
+  sim.isRealTraj = true;
+}
+
+// TIER 2: Collision-free discrete-time kinematic + cell-mutex simulator (mirrors central_dispatcher.py!)
+// Uses real v_nom=0.22 m/s, max_w=0.35 rad/s continuous yaw rotation, 2.0s dwell, and strict cell mutex + 0.70m early release.
+function buildKinematicMutexReplay(rows) {
+  if (!app.map?.grid) return;
+  const grid = app.map.grid, stMap = grid.stations, cells = grid.cells;
+  const V_NOM = 0.22, MAX_W = 0.35, DWELL_S = 2.0, EARLY_REL = 0.70, DT = 0.1;
+
+  // Task queue in exact dispatcher order
+  const queue = [];
+  for (const row of rows) {
+    const m = (row.task_id || '').match(/:(P\d)->([CD]\d)/);
+    if (m) queue.push({ id: row.task_id, p: stMap[m[1]], d: stMap[m[2]] });
+  }
+  if (!queue.length) return;
+
+  const rState = {};
+  const cellOwner = {};
+  const tracks = { robot1: [], robot2: [], robot3: [] };
+
+  for (const [r, stKey] of [['robot1', 'R1'], ['robot2', 'R2'], ['robot3', 'R3']]) {
+    const c = stMap[stKey];
+    const [x, y] = cells[c.join(',')];
+    rState[r] = {
+      x, y, yaw: grid.wall_forward_yaw_rad, v: 0, w: 0,
+      cell: c, home: c, task: null, stage: 'IDLE', // IDLE | PICK | DROP | HOME | DONE
+      path: [], nextCell: null, phase: 'IDLE', // IDLE | ROTATE | DRIVE | DWELL | WAIT
+      dwellLeft: 0, edgeStart: null, edgeGoal: null, releasedPrev: false,
+    };
+    cellOwner[c.join(',')] = r;
+  }
+
+  function assignNext(r) {
+    const st = rState[r];
+    if (queue.length > 0) {
+      const tk = queue.shift();
+      st.task = tk; st.stage = 'PICK';
+      st.path = bfsPath(st.cell, tk.p).slice(1);
+    } else if (st.cell[0] !== st.home[0] || st.cell[1] !== st.home[1]) {
+      st.task = { id: 'Home', p: st.home, d: st.home };
+      st.stage = 'HOME';
+      st.path = bfsPath(st.cell, st.home).slice(1);
+    } else {
+      st.stage = 'DONE'; st.task = null; st.phase = 'IDLE';
+    }
+  }
+
+  for (const r of ROBOTS) assignNext(r);
+
+  let t = 0;
+  const MAX_SIM_T = 360;
+  while (t <= MAX_SIM_T) {
+    // Record 10 Hz sample
+    for (const r of ROBOTS) {
+      const st = rState[r];
+      const dispState = st.phase === 'WAIT' ? 'YIELD'
+        : st.phase === 'DWELL' ? 'DWELL'
+        : st.phase === 'ROTATE' ? 'TURN'
+        : st.phase === 'DRIVE' ? 'RUN' : 'READY';
+      const futurePts = [];
+      if (st.nextCell) futurePts.push(cells[st.nextCell.join(',')]);
+      for (let i = 0; i < Math.min(3, st.path.length); i++) futurePts.push(cells[st.path[i].join(',')]);
+      tracks[r].push({
+        t: Math.round(t * 100) / 100,
+        x: st.x, y: st.y, yaw: st.yaw, v: st.v, w: st.w,
+        state: dispState, task: st.task ? st.task.id : 'Idle',
+        cell: st.cell.join(','), future: futurePts,
+      });
+    }
+    if (ROBOTS.every(r => rState[r].stage === 'DONE')) break;
+
+    // Step each robot with strict collision-free cell mutex
+    for (const r of ROBOTS) {
+      const st = rState[r];
+      st.v = 0; st.w = 0;
+      if (st.stage === 'DONE') continue;
+
+      if (st.phase === 'DWELL') {
+        st.dwellLeft -= DT;
+        if (st.dwellLeft <= 0) {
+          st.phase = 'IDLE';
+          if (st.stage === 'PICK') {
+            st.stage = 'DROP';
+            st.path = bfsPath(st.cell, st.task.d).slice(1);
+          } else if (st.stage === 'DROP') {
+            assignNext(r);
+          }
+        }
+        continue;
+      }
+
+      if (st.phase === 'ROTATE') {
+        const tgtYaw = Math.atan2(st.edgeGoal[1] - st.y, st.edgeGoal[0] - st.x);
+        const err = wrapPi(tgtYaw - st.yaw);
+        const step = Math.sign(err) * Math.min(Math.abs(err), MAX_W * DT);
+        st.yaw = wrapPi(st.yaw + step);
+        st.w = step / DT;
+        if (Math.abs(wrapPi(tgtYaw - st.yaw)) < 0.04) {
+          st.yaw = tgtYaw; st.w = 0; st.phase = 'DRIVE';
+        }
+        continue;
+      }
+
+      if (st.phase === 'DRIVE') {
+        const dx = st.edgeGoal[0] - st.x, dy = st.edgeGoal[1] - st.y;
+        const distRem = Math.hypot(dx, dy);
+        const distDone = Math.hypot(st.x - st.edgeStart[0], st.y - st.edgeStart[1]);
+        // Velocity ramp (accel/decel) matching central_dispatcher.py
+        const vCmd = Math.max(0.08, Math.min(V_NOM, distRem * 0.9, 0.08 + distDone * 0.5));
+        const step = Math.min(distRem, vCmd * DT);
+        const hdg = Math.atan2(dy, dx);
+        st.x += step * Math.cos(hdg);
+        st.y += step * Math.sin(hdg);
+        st.yaw = hdg;
+        st.v = step / DT;
+
+        // Early release previous cell lock once cleared >= 0.70m
+        if (!st.releasedPrev && distDone >= EARLY_REL) {
+          const prevKey = st.cell.join(',');
+          if (cellOwner[prevKey] === r) delete cellOwner[prevKey];
+          st.releasedPrev = true;
+        }
+
+        if (distRem <= 0.03) {
+          st.x = st.edgeGoal[0]; st.y = st.edgeGoal[1];
+          const prevKey = st.cell.join(',');
+          if (!st.releasedPrev && cellOwner[prevKey] === r) delete cellOwner[prevKey];
+          st.cell = st.nextCell;
+          st.nextCell = null;
+          st.phase = 'IDLE';
+          if (st.path.length === 0) {
+            if (st.stage === 'PICK' || st.stage === 'DROP') {
+              st.phase = 'DWELL'; st.dwellLeft = DWELL_S;
+            } else if (st.stage === 'HOME') {
+              st.stage = 'DONE'; st.yaw = grid.wall_forward_yaw_rad;
+            }
+          }
+        }
+        continue;
+      }
+
+      // IDLE or WAIT: acquire next cell mutex lock before moving
+      if (st.path.length > 0) {
+        const nxt = st.path[0];
+        const nxtKey = nxt.join(',');
+        if (!cellOwner[nxtKey] || cellOwner[nxtKey] === r) {
+          cellOwner[nxtKey] = r;
+          st.nextCell = st.path.shift();
+          st.edgeStart = [st.x, st.y];
+          st.edgeGoal = cells[nxtKey];
+          st.releasedPrev = false;
+          const tgtYaw = Math.atan2(st.edgeGoal[1] - st.y, st.edgeGoal[0] - st.x);
+          st.phase = Math.abs(wrapPi(tgtYaw - st.yaw)) > 0.08 ? 'ROTATE' : 'DRIVE';
+        } else {
+          st.phase = 'WAIT';
+        }
+      } else if (st.stage === 'PICK' || st.stage === 'DROP') {
+        st.phase = 'DWELL'; st.dwellLeft = DWELL_S;
+      } else {
+        assignNext(r);
+      }
+    }
+    t += DT;
+  }
+
+  sim.tracks = tracks;
+  sim.duration = Math.max(t, 10);
+  sim.t = 0;
+  sim.isRealTraj = false;
+}
+
+function sampleSim(r, t) {
+  const tr = sim.tracks[r];
+  if (!tr || !tr.length) return null;
+  if (t <= tr[0].t) return tr[0];
+  if (t >= tr[tr.length - 1].t) return tr[tr.length - 1];
+  // Binary search for fast 60 FPS lookup
+  let lo = 0, hi = tr.length - 1;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1;
+    if (tr[mid].t <= t) lo = mid; else hi = mid;
+  }
+  const a = tr[lo], b = tr[hi];
+  const f = (t - a.t) / Math.max(1e-6, b.t - a.t);
+  return {
+    x: a.x + f * (b.x - a.x),
+    y: a.y + f * (b.y - a.y),
+    yaw: lerpAngle(a.yaw, b.yaw, f),
+    v: a.v + f * (b.v - a.v),
+    w: a.w + f * (b.w - a.w),
+    state: b.state,
+    task: b.task,
+    cell: b.cell,
+    future: b.future,
+  };
+}
+
+function toggleReplayDemo() {
+  if (!sim.active) {
+    sim.active = true; sim.playing = true; sim.lastNow = performance.now();
+    document.getElementById('btnDemoToggle').textContent = 'Dừng';
+    document.getElementById('btnDemoToggle').classList.add('active');
+    document.getElementById('replayScrub').style.display = 'inline-block';
+    document.getElementById('replayClock').style.display = 'inline-block';
+    pushAlarm('INFO', 'REPLAY', `Started ${sim.isRealTraj ? '10 Hz real pose+odom' : 'collision-free kinematic'} replay at ${sim.speed}x.`);
+  } else {
+    sim.active = false; sim.playing = false;
+    document.getElementById('btnDemoToggle').textContent = 'Phát';
+    document.getElementById('btnDemoToggle').classList.remove('active');
+    document.getElementById('replayScrub').style.display = 'none';
+    document.getElementById('replayClock').style.display = 'none';
+  }
+  renderAllPanels();
+}
+function scrubReplay(v) { sim.t = (Number(v) / 100) * sim.duration; }
+
+function getRobotDisplayState(r) {
+  if (sim.active) {
+    const s = sampleSim(r, sim.t);
+    const batMock = r === 'robot1' ? 68 : r === 'robot2' ? 82 : 79;
+    const stCode = app.pausedLocal[r] ? 'YIELD' : (s?.state || 'READY');
+    return {
+      pose: s ? { x: s.x, y: s.y, yaw: s.yaw } : null,
+      v: app.pausedLocal[r] ? 0 : (s?.v || 0),
+      w: app.pausedLocal[r] ? 0 : (s?.w || 0),
+      state: stCode, task: s?.task || 'Idle', battery: batMock,
+      future: s?.future || [], cell: s?.cell,
+      loc: { on_wall: r==='robot1'?95:r==='robot2'?93:98, eps_cm: r==='robot1'?2.4:r==='robot2'?2.1:2.2, nis_pct: 100, gated: 0, status: 'Locked' },
+    };
+  }
+  const live = app.live?.robots?.[r];
+  if (!live) return { pose: null, v: 0, w: 0, state: 'OFFLINE', task: 'Chưa kết nối', battery: null, future: [], cell: null, loc: {} };
+  const hasPose = !!live.pose && (live.pose_age_s ?? 99) < 3.0;
+  const vx = live.odom?.vx ?? 0;
+  const wz = live.odom?.wz ?? 0;
+  const disp = live.dispatch || {};
+  const isRuntimeFault = !!app.live?.procs?.dispatcher && !hasPose;
+  let stCode = 'OFFLINE';
+  if (isRuntimeFault) {
+    stCode = 'ERR';
+  } else if (hasPose) {
+    if (app.pausedLocal[r]) stCode = 'YIELD';
+    else if (disp.state === 'YIELD') stCode = 'YIELD';
+    else if (disp.state === 'DWELL') stCode = 'DWELL';
+    else if (Math.abs(vx) > 0.02) stCode = 'RUN';
+    else if (Math.abs(wz) > 0.05) stCode = 'TURN';
+    else if (disp.state === 'RUN') stCode = 'RUN';
+    else stCode = 'READY';
+  } else if (app.live?.procs?.tb?.[r]) {
+    stCode = 'READY';
+  }
+  const futurePts = [];
+  if (disp.next_cell && app.map?.grid?.cells?.[disp.next_cell]) {
+    futurePts.push(app.map.grid.cells[disp.next_cell]);
+  }
+  const taskTxt = disp.task || (app.live?.procs?.dispatcher ? 'Đang chạy' : (live.is_docked ? 'Đang sạc' : (stCode === 'OFFLINE' ? 'Chưa kết nối' : 'Sẵn sàng')));
+  return {
+    pose: live.pose, v: vx, w: wz,
+    state: stCode, task: taskTxt,
+    battery: live.battery, future: futurePts, cell: disp.cell || null, loc: live.localizer || {},
+  };
+}
+
+// 60 FPS TACTICAL CANVAS RENDERER (Dark & Light ISA-101)
+function renderCanvas(now) {
+  requestAnimationFrame(renderCanvas);
+  const canvas = document.getElementById('tacticalCanvas');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  if (canvas.width !== Math.floor(rect.width) || canvas.height !== Math.floor(rect.height)) {
+    canvas.width = Math.floor(rect.width);
+    canvas.height = Math.floor(rect.height);
+    if (app.map && !cam.inited) { resetCamera(); cam.inited = true; }
+  }
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const isLight = app.theme === 'light';
+  ctx.fillStyle = isLight ? '#F1F3F5' : '#111217';
+  ctx.fillRect(0, 0, W, H);
+  if (!app.map) return;
+
+  if (sim.active && sim.playing) {
+    const dt = Math.min(0.1, (now - sim.lastNow) / 1000);
+    sim.lastNow = now;
+    sim.t += dt * sim.speed;
+    if (sim.t > sim.duration) sim.t = 0;
+    document.getElementById('replayScrub').value = Math.round((sim.t / sim.duration) * 100);
+    document.getElementById('replayClock').textContent = sim.t.toFixed(1) + 's';
+  } else {
+    sim.lastNow = now;
+  }
+
+  // Subtle tile grid
+  ctx.strokeStyle = isLight ? 'rgba(0,0,0,0.05)' : 'rgba(44,50,53,0.35)';
+  ctx.lineWidth = 1;
+  const stepPx = cam.scale * 0.604;
+  if (stepPx > 14) {
+    const offX = (W / 2 - cam.cx * cam.scale) % stepPx;
+    const offY = (H / 2 + cam.cy * cam.scale) % stepPx;
+    ctx.beginPath();
+    for (let x = offX; x < W; x += stepPx) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+    for (let y = offY; y < H; y += stepPx) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+    ctx.stroke();
+  }
+
+  // 1. Occupancy map (matching active Light / Dark theme)
+  const mapImg = isLight ? app.mapImgLight : app.mapImgDark;
+  if (mapImg && mapImg.complete) {
+    const m = app.map, yaw = m.grid.wall_forward_yaw_rad;
+    const [ox, oy] = m.origin;
+    const [ru, rv] = worldToRoom(ox, oy + m.height * m.resolution);
+    const [cx, cy] = roomToCanvas(ru, rv, W, H);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(yaw - Math.PI / 2);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(mapImg, 0, 0, m.width * m.resolution * cam.scale, m.height * m.resolution * cam.scale);
+    ctx.restore();
+  }
+
+  const grid = app.map.grid;
+  // 2. Traffic Heatmap Layer
+  if (app.layers.heatmap && grid?.cells) {
+    for (const [cellKey, intensity] of Object.entries(sim.heatCounts)) {
+      const p = grid.cells[cellKey]; if (!p) continue;
+      const [u, v] = worldToRoom(p[0], p[1]);
+      const [x, y] = roomToCanvas(u, v, W, H);
+      const rPx = 0.62 * cam.scale;
+      const grad = ctx.createRadialGradient(x, y, 2, x, y, rPx);
+      grad.addColorStop(0, `rgba(217, 119, 6, ${0.34 * intensity})`);
+      grad.addColorStop(0.65, `rgba(220, 38, 38, ${0.14 * intensity})`);
+      grad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(x, y, rPx, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // 3. Directed Paths Layer
+  if (app.layers.paths && grid?.cells) {
+    ctx.strokeStyle = isLight ? 'rgba(31,35,40,0.16)' : 'rgba(148,163,184,0.22)';
+    ctx.lineWidth = 1.1;
+    for (let c = 0; c < 4; c++) {
+      for (let r = 0; r < 4; r++) {
+        const a = grid.cells[`${c},${r}`]; if (!a) continue;
+        const [au, av] = worldToRoom(a[0], a[1]);
+        const [ax, ay] = roomToCanvas(au, av, W, H);
+        for (const [nc, nr] of directedNeighbors(c, r)) {
+          const b = grid.cells[`${nc},${nr}`]; if (!b) continue;
+          const [bu, bv] = worldToRoom(b[0], b[1]);
+          const [bx, by] = roomToCanvas(bu, bv, W, H);
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+          const mx = (ax + bx) / 2, my = (ay + by) / 2;
+          const ang = Math.atan2(by - ay, bx - ax);
+          ctx.fillStyle = isLight ? 'rgba(31,35,40,0.28)' : 'rgba(148,163,184,0.35)';
+          ctx.beginPath();
+          ctx.moveTo(mx + 4.5 * Math.cos(ang), my + 4.5 * Math.sin(ang));
+          ctx.lineTo(mx - 3 * Math.cos(ang - 0.6), my - 3 * Math.sin(ang - 0.6));
+          ctx.lineTo(mx - 3 * Math.cos(ang + 0.6), my - 3 * Math.sin(ang + 0.6));
+          ctx.closePath(); ctx.fill();
+        }
+      }
+    }
+  }
+
+  // 4. Zones / Mutex Layer (waypoint labels dimmed to 45% opacity)
+  if (app.layers.mutex && grid?.cells) {
+    const yieldCells = new Set();
+    for (const r of ROBOTS) {
+      const ds = getRobotDisplayState(r);
+      if (ds.cell && ds.state === 'YIELD') yieldCells.add(ds.cell);
+    }
+    for (const [k, p] of Object.entries(grid.cells)) {
+      const [u, v] = worldToRoom(p[0], p[1]);
+      const [x, y] = roomToCanvas(u, v, W, H);
+      const isYield = yieldCells.has(k);
+      ctx.strokeStyle = isYield ? 'rgba(217,119,6,0.8)' : (isLight ? 'rgba(31,35,40,0.14)' : 'rgba(148,163,184,0.18)');
+      ctx.lineWidth = isYield ? 1.5 : 1;
+      ctx.beginPath(); ctx.arc(x, y, 0.22 * cam.scale, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.font = '500 10px Inter, sans-serif';
+    ctx.fillStyle = isLight ? 'rgba(31, 35, 40, 0.45)' : 'rgba(226, 232, 240, 0.45)';
+    for (const [st, [c, r]] of Object.entries(grid.stations || {})) {
+      const p = grid.cells[`${c},${r}`]; if (!p) continue;
+      const [u, v] = worldToRoom(p[0], p[1]);
+      const [x, y] = roomToCanvas(u, v, W, H);
+      ctx.fillText(st, x + 6, y - 5);
+    }
+  }
+
+  // 5. On-Demand LiDAR Points (live mode)
+  if (!sim.active && app.live?.inspect_scan_pts?.length) {
+    ctx.fillStyle = 'rgba(220,38,38,0.85)';
+    for (const [sx, sy] of app.live.inspect_scan_pts) {
+      const [u, v] = worldToRoom(sx, sy);
+      const [x, y] = roomToCanvas(u, v, W, H);
+      ctx.fillRect(x - 1.2, y - 1.2, 2.4, 2.4);
+    }
+  }
+
+  // 6. Robots: crisp flat geometric icons, continuous smooth yaw arrow, minimal R1/R2/R3 label
+  const yawRoom = grid.wall_forward_yaw_rad;
+  const normalFill = isLight ? '#1F2328' : '#E2E8F0';
+  const idleFill = isLight ? '#6E7781' : '#94A3B8';
+  const arrowFill = isLight ? '#FFFFFF' : '#111217';
+
+  for (const r of ROBOTS) {
+    const ds = getRobotDisplayState(r);
+    if (!ds.pose) continue;
+    const col = ds.state === 'YIELD' ? '#D97706'
+      : ds.state === 'ERR' ? '#DC2626'
+      : (ds.state === 'RUN' || ds.state === 'TURN') ? normalFill : idleFill;
+    const isSel = app.selectedRobot === r;
+
+    if (app.layers.paths && ds.future?.length) {
+      const [u0, v0] = worldToRoom(ds.pose.x, ds.pose.y);
+      const [x0, y0] = roomToCanvas(u0, v0, W, H);
+      ctx.save();
+      ctx.strokeStyle = ds.state === 'YIELD' ? 'rgba(217,119,6,0.65)' : (isLight ? 'rgba(31,35,40,0.35)' : 'rgba(226,232,240,0.40)');
+      ctx.lineWidth = 1.3;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(x0, y0);
+      for (const fp of ds.future) {
+        const [fu, fv] = worldToRoom(fp[0], fp[1]);
+        const [fx, fy] = roomToCanvas(fu, fv, W, H);
+        ctx.lineTo(fx, fy);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const [u, v] = worldToRoom(ds.pose.x, ds.pose.y);
+    const [x, y] = roomToCanvas(u, v, W, H);
+    const rad = Math.max(9, 0.175 * cam.scale);
+    const ang = -(ds.pose.yaw - yawRoom + Math.PI / 2);
+
+    if (isSel) {
+      ctx.strokeStyle = isLight ? '#1F2328' : '#E2E8F0';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath(); ctx.arc(x, y, rad + 5, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+
+    // Smooth continuous yaw chevron
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    ctx.fillStyle = arrowFill;
+    ctx.beginPath();
+    ctx.moveTo(rad * 0.62, 0);
+    ctx.lineTo(-rad * 0.32, -rad * 0.42);
+    ctx.lineTo(-rad * 0.14, 0);
+    ctx.lineTo(-rad * 0.32, rad * 0.42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Minimal clean label R1 / R2 / R3
+    const shortId = r.replace('robot', 'R');
+    ctx.font = '600 11px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = isLight ? '#1F2328' : '#E2E8F0';
+    ctx.fillText(shortId, x, y - rad - 6);
+    ctx.textAlign = 'left';
+  }
+}
+
+// Mouse Pan & Zoom on Canvas + Draggable Panel Resizers
+const tc = document.getElementById('tacticalCanvas');
+tc.addEventListener('mousedown', e => { cam.dragging = true; cam.lx = e.clientX; cam.ly = e.clientY; });
+window.addEventListener('mouseup', () => { cam.dragging = false; });
+window.addEventListener('mousemove', e => {
+  if (!cam.dragging) return;
+  cam.cx -= (e.clientX - cam.lx) / cam.scale;
+  cam.cy += (e.clientY - cam.ly) / cam.scale;
+  cam.lx = e.clientX; cam.ly = e.clientY;
+});
+tc.addEventListener('wheel', e => {
+  e.preventDefault();
+  cam.scale = Math.max(30, Math.min(360, cam.scale * (e.deltaY < 0 ? 1.12 : 0.89)));
+}, { passive: false });
+
+(function setupResizers() {
+  const sb = document.getElementById('leftSidebar');
+  const vr = document.getElementById('vResizer');
+  const bd = document.getElementById('bottomDrawer');
+  const hr = document.getElementById('hResizer');
+  let mode = null; // 'v' | 'h'
+
+  vr.addEventListener('mousedown', e => {
+    e.preventDefault();
+    if (sb.classList.contains('collapsed')) sb.classList.remove('collapsed');
+    mode = 'v';
+    vr.classList.add('active');
+    sb.classList.add('resizing');
+    document.body.classList.add('is-resizing-v');
+  });
+  vr.addEventListener('dblclick', () => { sb.classList.remove('collapsed'); sb.style.width = '280px'; });
+
+  hr.addEventListener('mousedown', e => {
+    e.preventDefault();
+    if (bd.classList.contains('collapsed')) bd.classList.remove('collapsed');
+    mode = 'h';
+    hr.classList.add('active');
+    bd.classList.add('resizing');
+    document.body.classList.add('is-resizing-h');
+  });
+  hr.addEventListener('dblclick', () => { bd.classList.remove('collapsed'); bd.style.height = '168px'; });
+
+  window.addEventListener('mousemove', e => {
+    if (!mode) return;
+    if (mode === 'v') {
+      const w = Math.max(210, Math.min(window.innerWidth * 0.45, e.clientX));
+      sb.style.width = Math.round(w) + 'px';
+    } else if (mode === 'h') {
+      const h = Math.max(84, Math.min(window.innerHeight * 0.62, window.innerHeight - e.clientY));
+      bd.style.height = Math.round(h) + 'px';
+    }
+  });
+  window.addEventListener('mouseup', () => {
+    if (!mode) return;
+    vr.classList.remove('active'); hr.classList.remove('active');
+    sb.classList.remove('resizing'); bd.classList.remove('resizing');
+    document.body.classList.remove('is-resizing-v', 'is-resizing-h');
+    mode = null;
+  });
+})();
+
+function renderSidebar() {
+  const list = document.getElementById('robotList');
+  let activeCount = 0;
+  list.innerHTML = ROBOTS.map(r => {
+    const ds = getRobotDisplayState(r);
+    if (ds.state === 'RUN' || ds.state === 'TURN' || ds.state === 'YIELD' || ds.state === 'DWELL') activeCount++;
+    const cls = ds.state === 'YIELD' ? 'st-yield' : ds.state === 'ERR' ? 'st-err' : ds.state === 'OFFLINE' ? 'st-offline' : (ds.state === 'RUN' || ds.state === 'TURN') ? 'st-run' : 'st-ready';
+    const bat = ds.battery != null ? Math.round(ds.battery) : null;
+    const batCls = bat != null && bat < 15 ? 'crit' : bat != null && bat <= 25 ? 'low' : '';
+    const sel = app.selectedRobot === r ? 'selected' : '';
+    const velTxt = Math.abs(ds.w) > 0.05 && Math.abs(ds.v) < 0.03
+      ? `<b>${ds.w >= 0 ? '+' : ''}${ds.w.toFixed(2)}</b> rad/s`
+      : `<b>${ds.v.toFixed(2)}</b> m/s`;
+    return `
+      <div class="rcard ${cls} ${sel}" onclick="selectRobot('${r}')">
+        <div class="rc-top">
+          <span class="rc-id">/${r}</span>
+          <span class="rc-badge ${cls}">${ds.state}</span>
+        </div>
+        <div class="bat-row">
+          <div class="bat-track"><div class="bat-fill ${batCls}" style="width:${bat ?? 0}%"></div></div>
+          <span class="bat-pct mono">${bat != null ? bat + '%' : '--'}</span>
+        </div>
+        <div class="rc-meta">
+          <span class="mono">${velTxt}</span>
+          <span class="mono"><b>${ds.task}</b></span>
+        </div>
+      </div>`;
+  }).join('');
+
+  document.getElementById('kpiActive').textContent = `${activeCount} / ${ROBOTS.length}`;
+
+  if (app.selectedRobot) {
+    const r = app.selectedRobot;
+    const ds = getRobotDisplayState(r);
+    document.getElementById('ldTitle').textContent = `Điều khiển /${r}`;
+    const px = ds.pose ? `${ds.pose.x.toFixed(2)}, ${ds.pose.y.toFixed(2)}` : '--';
+    const pyaw = ds.pose ? `${(ds.pose.yaw * 180 / Math.PI).toFixed(1)}°` : '--';
+    document.getElementById('ldMetrics').innerHTML = `
+      <span>XY: <b>${px}</b></span>
+      <span>Yaw: <b>${pyaw}</b></span>
+      <span>v / ω: <b>${ds.v.toFixed(2)} / ${ds.w.toFixed(2)}</b></span>
+      <span>On-wall: <b>${ds.loc.on_wall ?? '--'}%</b></span>
+      <span>Eps: <b>${ds.loc.eps_cm ?? '--'} cm</b></span>
+      <span>Gated: <b>${ds.loc.gated ?? 0}</b></span>`;
+    document.getElementById('btnLocalLidar').classList.toggle('active', app.live?.inspect_robot === r);
+  }
+}
+
+function renderAlarms() {
+  const unackedCrit = app.alarms.filter(a => a.sev === 'CRIT' && !a.acked).length;
+  const chip = document.getElementById('alarmCountChip');
+  chip.textContent = unackedCrit > 0 ? `${unackedCrit} CRIT` : app.alarms.length;
+  chip.className = 'cnt-chip mono ' + (unackedCrit > 0 ? 'crit' : '');
+
+  const rows = app.sevFilter === 'ALL' ? app.alarms : app.alarms.filter(a => a.sev === app.sevFilter);
+  document.getElementById('alarmBody').innerHTML = rows.slice(0, 60).map(a => `
+    <tr>
+      <td class="mono" style="color:var(--muted);">${a.ts}</td>
+      <td><span class="sev-tag ${a.sev}">${a.sev}</span></td>
+      <td class="mono" style="color:var(--muted);">${a.src}</td>
+      <td class="mono" style="white-space:normal;">${a.msg.replace(/</g, '&lt;')}</td>
+      <td>${a.sev === 'CRIT' && !a.acked ? `<button class="ack-btn" onclick="ackAlarm('${a.id}')">Ack</button>` : '<span class="ack-done">—</span>'}</td>
+    </tr>
+  `).join('');
+}
+
+function renderTasks() {
+  document.getElementById('taskCountChip').textContent = app.csvRows.length;
+  document.getElementById('taskBody').innerHTML = app.csvRows.map(row => `
+    <tr class="mono">
+      <td>${row.robot_ns}</td>
+      <td><b>${row.task_id}</b></td>
+      <td style="color:${row.status === 'OK' ? 'var(--text)' : 'var(--red)'};font-weight:600;">${row.status}</td>
+      <td>${parseFloat(row.d_grid_m).toFixed(2)}</td>
+      <td>${parseFloat(row.t_actual_s).toFixed(1)}</td>
+      <td style="color:${parseFloat(row.wait_lock_s) > 0 ? 'var(--amber)' : 'var(--muted)'};">${parseFloat(row.wait_lock_s).toFixed(1)}</td>
+      <td>${(parseFloat(row.cte_mean_m) * 100).toFixed(2)}</td>
+    </tr>
+  `).join('');
+}
+
+function renderTopStatus() {
+  const pill = document.getElementById('fleetStatePill');
+  const txt = document.getElementById('fleetStateText');
+  if (sim.active) {
+    pill.className = 'state-pill running'; txt.textContent = sim.playing ? `Đang phát lại ${sim.speed}×` : 'Tạm dừng phát lại';
+  } else if (app.live?.procs?.dispatcher) {
+    pill.className = 'state-pill running'; txt.textContent = 'Đang vận hành';
+  } else if (app.live?.procs?.sim) {
+    pill.className = 'state-pill warn'; txt.textContent = 'Đang mô phỏng';
+  } else if (app.live?.procs?.localizers) {
+    pill.className = 'state-pill'; txt.textContent = 'Sẵn sàng';
+  } else {
+    pill.className = 'state-pill'; txt.textContent = 'Chờ lệnh';
+  }
+
+  const tbCnt = ROBOTS.filter(r => app.live?.procs?.tb?.[r]).length;
+  document.getElementById('txtTb').textContent = `Zenoh tb (${tbCnt}/${ROBOTS.length})`;
+  document.getElementById('dotTb').classList.toggle('on', tbCnt > 0);
+  document.getElementById('btnTbToggle').textContent = tbCnt > 0 ? 'Tắt' : 'Bật';
+
+  const locOn = !!app.live?.procs?.localizers;
+  document.getElementById('txtLoc').textContent = locOn ? 'V4 Localizer: Bật' : 'V4 Localizer: Tắt';
+  document.getElementById('dotLoc').classList.toggle('on', locOn);
+  document.getElementById('btnLocToggle').textContent = locOn ? 'Tắt' : 'Bật';
+}
+
+function renderAllPanels() {
+  renderTopStatus();
+  renderSidebar();
+  renderAlarms();
+  renderTasks();
+}
+
+async function onCsvChanged() {
+  const fn = document.getElementById('csvSelect').value;
+  if (!fn) return;
+  const r = await fetch('/api/csv_detail?file=' + encodeURIComponent(fn));
+  const d = await r.json();
+  app.csvRows = d.rows || [];
+  const tag = document.getElementById('replaySrcTag');
+  if (d.has_traj && d.traj && d.traj.length > 0) {
+    buildReplayFromRealTraj(d.traj);
+    tag.textContent = 'Dữ liệu thật 10Hz';
+  } else {
+    buildKinematicMutexReplay(app.csvRows);
+    tag.textContent = 'Mô phỏng động học';
+  }
+  if (app.csvRows.length) {
+    const avgWait = app.csvRows.reduce((s, x) => s + parseFloat(x.wait_lock_s || 0), 0) / app.csvRows.length;
+    const avgCte = app.csvRows.reduce((s, x) => s + parseFloat(x.cte_mean_m || 0) * 100, 0) / app.csvRows.length;
+    document.getElementById('kpiWaitCte').textContent = `${avgWait.toFixed(1)}s · ${avgCte.toFixed(2)}cm`;
+  }
+  renderTasks();
+  renderAllPanels();
+}
+
+async function boot() {
+  await loadMapList();
+  await reloadMapBundle();
+
+  const cr = await fetch('/api/csv_list');
+  const cd = await cr.json();
+  app.csvList = cd.files || [];
+  const sel = document.getElementById('csvSelect');
+  sel.innerHTML = app.csvList.map(f =>
+    `<option value="${f.file}">${f.has_traj ? '[10Hz] ' : ''}${f.file.replace('fleet_dispatcher_', '')} (${f.cte_mean_cm}cm)</option>`
+  ).join('');
+  if (app.csvList.length) await onCsvChanged();
+
+  pushAlarm('INFO', 'SYSTEM', 'HMI ready. Future runs auto-record 10Hz Pose+Odom trajectories for exact replay.');
+  requestAnimationFrame(renderCanvas);
+
+  setInterval(() => { if (sim.active) renderSidebar(); }, 200);
+
+  const es = new EventSource('/api/stream');
+  es.onopen = () => {
+    const el = document.getElementById('sseStatus');
+    el.textContent = 'SSE: Live'; el.style.color = 'var(--muted)';
+  };
+  es.onerror = () => {
+    const el = document.getElementById('sseStatus');
+    el.textContent = 'SSE: Drop'; el.style.color = 'var(--red)';
+  };
+  es.onmessage = ev => {
+    try {
+      const snap = JSON.parse(ev.data);
+      app.live = snap;
+      for (const l of (snap.logs || []).slice(-12)) {
+        const sev = l.src === 'ESTOP' ? 'CRIT' : l.lvl === 'WARN' ? 'WARN' : 'INFO';
+        pushAlarm(sev, l.src, l.msg);
+      }
+      renderTopStatus();
+      if (!sim.active) renderSidebar();
+    } catch {}
+  };
+}
+boot();
+</script>
+</body>
+</html>
