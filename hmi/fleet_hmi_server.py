@@ -525,15 +525,18 @@ class RosBridgeWorker:
             self.store.inspect_scan_pts = pts
 
     def publish_estop_burst(self):
-        if not HAS_ROS or self.node is None:
+        if not HAS_ROS or self.node is None or not rclpy.ok():
             return
         msg = TwistStamped()
         msg.header.frame_id = 'base_link'
         for _ in range(10):
-            now_ros = self.node.get_clock().now().to_msg()
-            msg.header.stamp = now_ros
-            for pub in self.cmd_pubs.values():
-                pub.publish(msg)
+            try:
+                now_ros = self.node.get_clock().now().to_msg()
+                msg.header.stamp = now_ros
+                for pub in self.cmd_pubs.values():
+                    pub.publish(msg)
+            except Exception:
+                break
             time.sleep(0.03)
 
     def stop(self):
@@ -622,6 +625,10 @@ class ProcessController:
         for r in targets:
             self._kill(f'tb_{r}', fallback_pkill=f'tb_all\\.sh.*{r}')
             subprocess.run(['pkill', '-f', f'zenoh.*{r}'], stderr=subprocess.DEVNULL)
+            with self.store.lock:
+                if r in self.store.robots:
+                    self.store.robots[r]['pose'] = None
+                    self.store.robots[r]['trail'].clear()
         self.store.add_log('hmi', 'INFO', f'Da dung cau Zenoh: {robot}')
         return True, f'Da dung cau Zenoh: {robot}'
 
