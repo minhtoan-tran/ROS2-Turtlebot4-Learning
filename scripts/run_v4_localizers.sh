@@ -27,11 +27,11 @@ exec > >(tee "$LOG_FILE") 2>&1
 
 # range_correction = [0.0, b, c] do thuc te ngay Day 08
 declare -A RANGE_CORR=(
-  [robot1]="[0.0, 0.99801, -0.009510]"
-  [robot2]="[0.0, 1.00040, -0.000316]"
-  [robot3]="[0.0, 1.00608, -0.009683]"
-  [robot4]="[0.0, 1.00000,  0.000000]"  
-  [robot5]="[0.0, 1.00000,  0.000000]"  
+  [robot1]="[0.0, 0.99801, -0.009510]"  # Day 08 Formex (khop mentor robots.yaml trong 1.5 cm @ 5m)
+  [robot2]="[0.0, 1.00040, -0.000316]"  # Day 08 Formex (khop mentor robots.yaml trong 0.5 cm @ 5m)
+  [robot3]="[0.0, 1.00608, -0.009683]"  # Day 08 Formex (khop mentor robots.yaml trong 0.2 cm @ 5m)
+  [robot4]="[0.0, 1.00000,  0.000000]"  # Chua do (ke ca trong robots.yaml cua mentor)
+  [robot5]="[0.0, 0.98160, -0.009620]"  # Cap nhat tu robots.yaml cua mentor (commit 67c43bf)
 )
 declare -A INIT_POSE=(
   [robot1]="[-0.762, -0.453, 1.8126]"
