@@ -69,13 +69,14 @@ LIVE_LOC_LOG = os.path.join(LOGS_DIR, 'live_v4_localizers.log')
 
 ROBOTS = ['robot1', 'robot2', 'robot3', 'robot4', 'robot5']
 DEFAULT_ACTIVE_ROBOTS = ['robot1', 'robot2', 'robot3']
+POSE_TOPIC = os.environ.get('KLTN_POSE_TOPIC', 'pose_kltn')
 
 LOC_STAT_RE = re.compile(
-    r'\[(robot\d)\.localizer\]: pose \(([^)]+)\) \| c ([0-9.]+) eps ([0-9.]+) cm on-wall (\d+)% '
+    r'\[(robot\d)\.localizer(?:_kltn)?\]: pose \(([^)]+)\) \| c ([0-9.]+) eps ([0-9.]+) cm on-wall (\d+)% '
     r'\| fixes (\d+) gated (\d+) skipped (\d+) icp-fail (\d+) \| NIS<95% (\d+)%'
 )
 LOC_GS_RE = re.compile(
-    r'\[(robot\d)\.localizer\]: global search \(([^)]+)\): \(([^)]+)\) on-wall (\d+)% score ([0-9.]+) rival ([^\s]+) -> (.+)'
+    r'\[(robot\d)\.localizer(?:_kltn)?\]: global search \(([^)]+)\): \(([^)]+)\) on-wall (\d+)% score ([0-9.]+) rival ([^\s]+) -> (.+)'
 )
 DISP_ASSIGN_RE = re.compile(r'\[/(robot\d)\]\s+ASSIGNED\s+(\S+)')
 DISP_EDGE_RE = re.compile(r'\[/(robot\d)\]\s+DIRECT EDGE\s+\((\d+),\s*(\d+)\)\s*->\s*\((\d+),\s*(\d+)\)\s*\(([^)]+)\)')
@@ -431,7 +432,7 @@ class RosBridgeWorker:
         )
         for r in ROBOTS:
             self.node.create_subscription(
-                PoseWithCovarianceStamped, f'/{r}/pose',
+                PoseWithCovarianceStamped, f'/{r}/{POSE_TOPIC}',
                 lambda msg, r=r: self._on_pose(r, msg), pose_qos
             )
             self.node.create_subscription(
@@ -449,7 +450,7 @@ class RosBridgeWorker:
                 )
             self.cmd_pubs[r] = self.node.create_publisher(TwistStamped, f'/{r}/cmd_vel', 10)
 
-        self.store.add_log('ros', 'INFO', 'HMI ROS 2 node khoi dong (lang nghe /robot1..3 /pose, /battery, /dock).')
+        self.store.add_log('ros', 'INFO', f'HMI ROS 2 node khoi dong (lang nghe /robot1..5 /{POSE_TOPIC}, /odom, /battery, /dock).')
         last_inspect = None
         while not self._stop.is_set() and rclpy.ok():
             rclpy.spin_once(self.node, timeout_sec=0.05)
@@ -647,6 +648,10 @@ class ProcessController:
 
     def stop_localizers(self):
         self._kill('localizers', fallback_pkill='tb4_localizer')
+        with self.store.lock:
+            for st in self.store.robots.values():
+                st['pose'] = None
+                st['trail'].clear()
         self.store.add_log('hmi', 'INFO', 'Da dung V4 Localizers.')
         return True, 'Da dung V4 Localizers.'
 

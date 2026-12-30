@@ -191,7 +191,8 @@ class CentralFleetDispatcher(Node):
                  v_nom: float = 0.22, dry_run: bool = False, direct: bool = False,
                  directed: bool = False, use_ramp: bool = True, max_w: float = 0.35,
                  max_accel_v: float = 0.25, max_accel_w: float = 0.60, service_time: float = 2.0,
-                 pose_source: str = 'tf', deadlock_timeout: float = 2.5, early_release_m: float = 0.0):
+                 pose_source: str = 'tf', pose_topic: str = 'pose_kltn',
+                 deadlock_timeout: float = 2.5, early_release_m: float = 0.0):
         super().__init__('central_fleet_dispatcher')
         self.v_nom = v_nom
         self.dry_run = dry_run
@@ -231,9 +232,9 @@ class CentralFleetDispatcher(Node):
                     lambda msg, n=ns: self._on_scan(n, msg), qos_profile_sensor_data
                 )
                 if pose_source == 'localizer':
-                    # tb4_localizer phat /<ns>/pose (RELIABLE + VOLATILE, 20 Hz, da lam muot)
+                    # tb4_localizer phat /<ns>/<pose_topic> (mac dinh pose_kltn, tach biet voi RPi /pose)
                     self.create_subscription(
-                        PoseWithCovarianceStamped, f'{ns}/pose',
+                        PoseWithCovarianceStamped, f'{ns}/{pose_topic}',
                         lambda msg, n=ns: self._on_localizer_pose(n, msg), 10
                     )
                 else:
@@ -877,7 +878,9 @@ def main():
     p.add_argument('--max-w', type=float, default=0.35, help='Toc do xoay toi da (rad/s, mac dinh 0.35 chong truot gach bong)')
     p.add_argument('--service-time', type=float, default=2.0, help='Thoi gian dung thao tac nhan/tra hang (s, mac dinh 2.0s)')
     p.add_argument('--pose-source', type=str, choices=['tf', 'localizer'], default='tf',
-                   help='Nguon pose: tf (AMCL/SLAM, V3) hoac localizer (tb4_localizer /<ns>/pose, V4)')
+                   help='Nguon pose: tf (AMCL/SLAM, V3) hoac localizer (tb4_localizer /<ns>/<pose-topic>, V4)')
+    p.add_argument('--pose-topic', type=str, default=os.environ.get('KLTN_POSE_TOPIC', 'pose_kltn'),
+                   help='Ten topic pose cho localizer (mac dinh pose_kltn de khong xung dot voi RPi /pose)')
     p.add_argument('--deadlock-timeout', type=float, default=2.5,
                    help='Nguong cho khoa truoc khi Step-Aside (s; 2.5s cho 2 chieu, khuyen nghi 15s cho 1 chieu)')
     p.add_argument('--early-release', type=float, default=0.0,
@@ -930,7 +933,8 @@ def main():
         robots, tasks, v_nom=args.v_nom, dry_run=args.dry_run,
         direct=args.direct, directed=args.directed, use_ramp=(not args.no_ramp),
         max_w=args.max_w, service_time=args.service_time,
-        pose_source=args.pose_source, deadlock_timeout=args.deadlock_timeout,
+        pose_source=args.pose_source, pose_topic=args.pose_topic,
+        deadlock_timeout=args.deadlock_timeout,
         early_release_m=args.early_release
     )
     try:

@@ -45,10 +45,12 @@ C. Xem chung nhieu nguoi trong cung Wi-Fi / LAN phong lab:
           (chon cung luc 1 file .yaml va 1 file .pgm/.png de nap map moi).
         * Nut "Mo phong": Chay kiem thu logic lap lich & khoa nut (dry-run).
         * Nut "Khoi dong": Trien khai dieu phoi len doi xe that (can bat V4 Localizer).
-    + Danh sach "Robot (3)" + nut "Mo rong 5 xe / Thu gon 3 xe":
+    + Danh sach "Robot (N)" + thanh chon tung xe [R1] [R2] [R3] [R4] [R5]:
+        * Bam bat/tat tung nut R1..R5 de chon chinh xac cac xe tham gia (tranh
+          loi khi chi dung 1-3 xe ma khong bat cac xe con lai).
         * Hien thi ma xe, badge trang thai (OFFLINE / READY / RUN / TURN /
           YIELD / DWELL / ERR), thanh pin, van toc that tu /odom (m/s hoac rad/s)
-          va ma nhiem vu (T1..T6 / Home).
+          va ma nhiem vu (T1..T10 / Home).
         * Bam vao the robot de can giua ban do vao xe do va mo khung "Dieu khien
           /robotX" (XY, Yaw, v/w, on-wall %, eps, gated, Soi LiDAR, Bat/Tat tb).
 
@@ -77,7 +79,23 @@ Buoc 4: Bam "Khoi dong" de doi xe chay 6 task. Ca file CSV tong ket lan file
         quy dao that 10Hz (logs/fleet_traj_v4loc_*.csv) se tu dong duoc ghi lai.
 Buoc 5: Can dung khan bam "Dung khan cap". Xong buoi: tat V4 Localizer -> tat tb.
 
-* Bo sung thong so hieu chinh range_correction cho /robot4 va /robot5:
-  Mo file scripts/run_v4_localizers.sh (dong 28-35) va dien [0.0, b, c] vao
-  RANGE_CORR[robot4] va RANGE_CORR[robot5], sau do bam "Mo rong 5 xe" tren app.
+* Bo sung / chinh sua thong so hieu chinh range_correction cho /robot1..5:
+  Mo file scripts/run_v4_localizers.sh (dong 30-37) — da co san he so cho ca 5 xe.
+
+
+4. LUU Y QUAN TRONG DE TRANH XUNG DOT TRONG MOI TRUONG LAB DUNG CHUNG
+--------------------------------------------------------------------------------
+- Mac dinh, toan bo he thong laptop (run_v4_localizers.sh, central_dispatcher.py,
+  fleet_hmi_server.py) dung topic rieng /<ns>/pose_kltn (node localizer_kltn)
+  thay vi /<ns>/pose.
+- Muc dich: Neu tren Raspberry Pi dang chay san tb4-localizer.service voi ban do
+  khac (cua nhom/nguoi khac), hai localizer cung phat vao /<ns>/pose se gay
+  Publisher count: 2 lam icon robot nhay loan xa. Dung /<ns>/pose_kltn giup ban
+  chay doc lap 100% tren laptop ma KHONG can SSH tat hay sua service tren RPi.
+- Truong hop co chu dich dung localizer tren RPi (/<ns>/pose):
+    + KHONG bat "V4 Localizer" tren HMI (chi bat Zenoh tb).
+    + Chay HMI voi: KLTN_POSE_TOPIC=pose ./hmi/launch_desktop_app.sh
+    + Hoac chay dispatcher voi co: --pose-topic pose
+- Khi doi danh sach xe (bam R1..R5): hay Tat -> Bat lai Zenoh tb va V4 Localizer
+  de he thong ket noi dung danh sach xe vua chon.
 ================================================================================

@@ -174,11 +174,17 @@ ros2 run tb4_task_demo task_runner --ros-args -p namespace:=/robot3 -p nominal_s
 - **Xem chung trong Wi-Fi / LAN phòng lab:** Mở trình duyệt trên máy khác vào `http://<IP-máy-trạm>:8080` (hỗ trợ nút *Install App* dạng PWA).
 
 ### Quy trình chạy thực tế 5 bước (Sim-to-Real)
-1. Đặt 3 robot vào `R1, R2, R3` theo sơ đồ chuẩn bên dưới.
-2. Mở **AMR Fleet Manager** → bấm **`Bật`** dòng `Zenoh tb` (đợi `3/3`) → bấm **`Bật`** dòng `V4 Localizer`.
+1. Đặt robot vào các vị trí xuất phát theo sơ đồ chuẩn bên dưới (hỗ trợ chọn độc lập từng xe **`R1..R5`** ngay trên giao diện).
+2. Mở **AMR Fleet Manager** → chọn các xe tham gia (`R1..R5`) → bấm **`Bật`** dòng `Zenoh tb` → bấm **`Bật`** dòng `V4 Localizer`.
 3. Chọn từng thẻ robot kiểm tra `on-wall > 85%`, `eps < 4 cm`, `gated = 0` (có thể bấm **`Soi LiDAR`** đối chiếu tường).
 4. Bấm **`Mô phỏng`** (nếu muốn kiểm tra trước) rồi bấm **`Khởi động`** để đội xe chạy — hệ thống tự ghi cả CSV tổng kết lẫn file quỹ đạo thật 10 Hz (`logs/fleet_traj_*.csv`).
-5. Cần dừng khẩn bấm **`Dừng khẩn cấp`**. *(Điền `range_correction` cho `/robot4, /robot5` tại [`scripts/run_v4_localizers.sh`](scripts/run_v4_localizers.sh) khi mở rộng 5 xe.)*
+5. Cần dừng khẩn bấm **`Dừng khẩn cấp`**. *(Thông số `range_correction` cho cả 5 robot `/robot1..5` đã cập nhật sẵn trong [`scripts/run_v4_localizers.sh`](scripts/run_v4_localizers.sh).)*
+
+> [!IMPORTANT]
+> **Cô lập topic `/<ns>/pose_kltn` để tránh xung đột với localizer trên Raspberry Pi (môi trường dùng chung lab):**
+> - Mặc định, `run_v4_localizers.sh`, `central_dispatcher.py` và `fleet_hmi_server.py` sử dụng topic riêng **`/<ns>/pose_kltn`** (node `localizer_kltn`) thay vì `/<ns>/pose`.
+> - **Lý do:** Nếu trên RPi của robot đang bật sẵn service `tb4-localizer.service` (ví dụ chạy bản đồ khác của thành viên/nhóm khác), việc chạy thêm localizer trên laptop ở chung topic `/<ns>/pose` sẽ gây `Publisher count: 2` làm robot giật nhảy tọa độ liên tục. Tách sang `/<ns>/pose_kltn` giúp chạy độc lập hoàn toàn mà **không cần SSH tắt hay ghi đè service trên RPi**.
+> - **Khi muốn dùng trực tiếp localizer trên RPi (`/robotN/pose`):** Giữ **`V4 Localizer` trên laptop ở trạng thái Tắt**, chạy HMI với biến môi trường `KLTN_POSE_TOPIC=pose` và dispatcher với `--pose-topic pose`.
 
 ---
 

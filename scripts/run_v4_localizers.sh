@@ -14,7 +14,9 @@ source "$HOME/localizer_ws/install/setup.bash"
 set -u
 
 MAP_YAML="${MAP_YAML:-$HOME/New_Era/ROS2-Learning/maps/kltn_arena_v4_r2.yaml}"
-PARAMS_YAML="${PARAMS_YAML:-}"
+DEFAULT_PARAMS_YAML="$HOME/localizer_ws/install/tb4_localizer/share/tb4_localizer/config/localizer.yaml"
+PARAMS_YAML="${PARAMS_YAML:-$DEFAULT_PARAMS_YAML}"
+POSE_TOPIC="${POSE_TOPIC:-pose_kltn}"
 ROBOTS="${ROBOTS:-robot1 robot2 robot3}"
 LOG_FILE="${LOG_FILE:-$HOME/New_Era/ROS2-Learning/logs/live_v4_localizers.log}"
 WITH_INIT=0
@@ -54,19 +56,25 @@ launch_one() {
   local ns="$1"
   local rc="${RANGE_CORR[$ns]:-[0.0, 1.0, 0.0]}"
   local init_arg="${INIT_POSE[$ns]:-}"
-  local extra=("range_correction:=$rc")
-  if [[ -n "$PARAMS_YAML" ]]; then
-    extra+=("params:=$PARAMS_YAML")
-  fi
+  local init_param="[0.0]"
   if [[ "$WITH_INIT" -eq 1 && -n "$init_arg" ]]; then
-    extra+=("initial_pose:=$init_arg")
+    init_param="$init_arg"
   fi
-  ros2 launch tb4_localizer localizer.launch.py \
-    namespace:="$ns" map_yaml:="$MAP_YAML" "${extra[@]}" &
+  ros2 run tb4_localizer localizer --ros-args \
+    -r "__ns:=/$ns" \
+    -r "__node:=localizer_kltn" \
+    -r "pose:=$POSE_TOPIC" \
+    -r "localizer/fix:=localizer_kltn/fix" \
+    -r "localizer/stats:=localizer_kltn/stats" \
+    -r "initialpose:=initialpose_kltn" \
+    --params-file "$PARAMS_YAML" \
+    -p "map_yaml:=$MAP_YAML" \
+    -p "range_correction:=$rc" \
+    -p "initial_pose:=$init_param" &
   PIDS+=("$!")
 }
 
-echo "[V4] Khoi chay tb4_localizer ($ROBOTS) | map=$MAP_YAML | params=${PARAMS_YAML:-DEFAULT_MENTOR} (with_init=$WITH_INIT)"
+echo "[V4] Khoi chay tb4_localizer ($ROBOTS) | topic=/<ns>/$POSE_TOPIC | map=$MAP_YAML (with_init=$WITH_INIT)"
 echo "[V4] Live log: $LOG_FILE"
 for ns in $ROBOTS; do
   launch_one "$ns"
