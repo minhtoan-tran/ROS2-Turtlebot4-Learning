@@ -659,10 +659,16 @@ class ProcessController:
         script = os.path.join(SCRIPTS_DIR, 'run_v4_fleet.sh')
         with self.store.lock:
             self.store.mode = 'LIVE_REAL'
+            robots_arg = ','.join(self.store.active_robots)
+            grid_arg = self.store.grid_yaml
             for st in self.store.robots.values():
                 st['trail'].clear()
                 st['dispatch'] = {'task': None, 'state': None, 'cell': None, 'next_cell': None}
-        return self._spawn('dispatcher', ['bash', script], 'v4.fleet')
+        return self._spawn(
+            'dispatcher',
+            ['bash', script, '--grid-config', grid_arg, '--robots', robots_arg],
+            'v4.fleet',
+        )
 
     def stop_fleet(self):
         self._kill('dispatcher', fallback_pkill='central_dispatcher\\.py')
@@ -676,14 +682,16 @@ class ProcessController:
         ext = self.store.check_external_procs()
         if ext['dispatcher'] or ext['sim']:
             return False, 'Dang co tien trinh dieu phoi/mo phong chay.'
+        with self.store.lock:
+            robots_arg = ','.join(self.store.active_robots)
+            grid_arg = self.store.grid_yaml
+            self.store.mode = 'SIM_DRY_RUN'
         cmd = [
             'bash', '-lc',
             f'source /opt/ros/jazzy/setup.bash && python3 "{os.path.join(SCRIPTS_DIR, "central_dispatcher.py")}" '
-            f'--direct --directed --grid-config "{self.store.grid_yaml}" '
+            f'--direct --directed --grid-config "{grid_arg}" --robots "{robots_arg}" '
             f'--service-time 2.0 --deadlock-timeout 15.0 --early-release 0.70 --dry-run'
         ]
-        with self.store.lock:
-            self.store.mode = 'SIM_DRY_RUN'
         return self._spawn('sim', cmd, 'sim.dryrun')
 
     def estop_all(self):

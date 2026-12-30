@@ -749,6 +749,20 @@ class CentralFleetDispatcher(Node):
             else:
                 if self.direct:
                     self._pub_cmd(st.ns, 0.0, 0.0)
+                owner_st = self.robots.get(owner)
+                if owner_st is not None and owner_st.status == 'DONE':
+                    # Robot chu nut da ve HOME (DONE) nhung chan duong 1 chieu -> goi day nhuong 1 buoc roi quay lai HOME
+                    oc, orow = owner_st.current_cell
+                    for cand in grid_neighbors(oc, orow, directed=self.directed):
+                        if cand not in self.cell_owner:
+                            self.get_logger().info(
+                                f'  [{owner}] YIELD FROM HOME {owner_st.current_cell} -> {cand} (for {st.ns})'
+                            )
+                            owner_st.status = 'IDLE'
+                            owner_st.returning_home = True
+                            owner_st.path = [cand] + bfs_grid(cand, owner_st.home_cell, set(), directed=self.directed)[1:]
+                            self._send_edge(owner_st, owner_st.path.pop(0))
+                            break
                 if st.status != 'WAITING_LOCK':
                     st.status = 'WAITING_LOCK'
                     st.wait_start_t = time.time()
@@ -870,6 +884,8 @@ def main():
                    help='Nha khoa o cu som khi da roi tam >= gia tri nay (m; 0.0=tat, khuyen nghi 0.70m)')
     p.add_argument('--dry-run', action='store_true', help='Mo phong logic lap lich & khoa nut khong can robot')
     p.add_argument('--v-nom', type=float, default=0.22)
+    p.add_argument('--robots', type=str, default='robot1,robot2,robot3',
+                   help='Danh sach robot tham gia (vd: robot1,robot2,robot3 hoac robot1,robot2,robot3,robot4,robot5)')
     args = p.parse_args()
 
     global CUSTOM_CELLS, GRID_COLS, GRID_ROWS, HOME_YAW_RAD
@@ -892,14 +908,26 @@ def main():
         STATIONS.clear()
         STATIONS.update(STATIONS_4x4)
 
-    robots = [
-        ('/robot1', STATIONS['R1']),
-        ('/robot2', STATIONS['R2']),
-        ('/robot3', STATIONS['R3']),
-    ]
+    req_names = [x.strip().lstrip('/') for x in args.robots.split(',') if x.strip()]
+    robots = []
+    for nm in req_names:
+        st_key = nm.replace('robot', 'R')
+        if st_key in STATIONS:
+            robots.append((f'/{nm}', STATIONS[st_key]))
+    if not robots:
+        robots = [('/robot1', STATIONS['R1']), ('/robot2', STATIONS['R2']), ('/robot3', STATIONS['R3'])]
+    tasks = list(DEFAULT_TASKS)
+    if len(robots) >= 5:
+        # Mo rong them 4 nhiem vu (tong 10 task) de ca 5 xe deu chay du 2 luot
+        tasks.extend([
+            ('T7', 'P1', 'C2'),
+            ('T8', 'P2', 'D1'),
+            ('T9', 'P3', 'C1'),
+            ('T10', 'P1', 'D3'),
+        ])
     rclpy.init()
     node = CentralFleetDispatcher(
-        robots, DEFAULT_TASKS, v_nom=args.v_nom, dry_run=args.dry_run,
+        robots, tasks, v_nom=args.v_nom, dry_run=args.dry_run,
         direct=args.direct, directed=args.directed, use_ramp=(not args.no_ramp),
         max_w=args.max_w, service_time=args.service_time,
         pose_source=args.pose_source, deadlock_timeout=args.deadlock_timeout,
